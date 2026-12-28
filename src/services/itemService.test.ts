@@ -55,9 +55,14 @@ const input = {
 }
 
 function mockRows(rows: Record<string, unknown>[]) {
+  const completeRows = rows.map((row) => ({
+    settlement_recipient_id: null,
+    category_id: null,
+    ...row,
+  }))
   query.then.mockImplementation(
     (resolve: (value: { data: typeof rows; error: null }) => unknown) =>
-      Promise.resolve({ data: rows, error: null }).then(resolve)
+      Promise.resolve({ data: completeRows, error: null }).then(resolve)
   )
 }
 
@@ -92,6 +97,35 @@ beforeEach(() => {
 })
 
 describe("itemService", () => {
+  it("creates a dialog item atomically with its comment and split rule", async () => {
+    await createExpenseItem("list-1", {
+      ...input, comment: "Notiz", splitRule: { mode: "complete", memberId: "member-2" },
+    })
+    expect(rpc).toHaveBeenCalledWith("create_expense_item_dialog", {
+      p_list_id: "list-1", p_name: input.name, p_amount_cents: 500,
+      p_paid_by_member_id: "member-1", p_split_rule: { mode: "complete", memberId: "member-2" },
+      p_is_receipt: false, p_recipient_id: null, p_item_date: input.item_date,
+      p_comment: "Notiz",
+    })
+  })
+
+  it("creates and edits direct settlements through the atomic RPCs", async () => {
+    await createExpenseItem("list-1", { ...input, settlementRecipientId: "member-2" })
+    expect(rpc).toHaveBeenCalledWith("create_settlement_item", {
+      p_list_id: "list-1", p_name: input.name, p_amount_cents: 500,
+      p_paid_by_member_id: "member-1", p_recipient_id: "member-2",
+      p_item_date: input.item_date,
+    })
+    await updateExpenseItem("item-1", { ...input, settlementRecipientId: "member-2", wasSettlement: true })
+    expect(rpc).toHaveBeenCalledWith("update_settlement_item", expect.objectContaining({
+      p_item_id: "item-1", p_recipient_id: "member-2", p_split_rule: null,
+    }))
+    await updateExpenseItem("item-1", { ...input, wasSettlement: true, splitRule: { mode: "equal" } })
+    expect(rpc).toHaveBeenCalledWith("update_settlement_item", expect.objectContaining({
+      p_item_id: "item-1", p_recipient_id: null, p_split_rule: { mode: "equal" },
+    }))
+  })
+
   it("transfers an item to exactly one selected or newly named list", async () => {
     rpc.mockResolvedValue({
       data: {
@@ -217,6 +251,8 @@ describe("itemService", () => {
         name: "Socken",
         amount_cents: 500,
         paid_by_member_id: "member-1",
+        settlement_recipient_id: "member-2",
+        category_id: "category-1",
         comment: "Zum Nachfragen",
         item_date: "2026-10-26T10:00:00.000Z",
         created_at: "2026-10-26T10:00:00.000Z",
@@ -228,7 +264,7 @@ describe("itemService", () => {
 
     expect(from).toHaveBeenCalledWith("expense_items")
     expect(query.select).toHaveBeenCalledWith(
-      "id, list_id, name, amount_cents, paid_by_member_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
+      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, category_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
     )
     expect(query.eq).toHaveBeenCalledWith("list_id", "list-1")
     expect(items).toEqual([
@@ -238,6 +274,8 @@ describe("itemService", () => {
         name: "Socken",
         amountCents: 500,
         paidByMemberId: "member-1",
+        settlementRecipientId: "member-2",
+        categoryId: "category-1",
         isPayerAllocation: false,
         isReceipt: false,
         processingStatus: "completed",

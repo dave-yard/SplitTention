@@ -54,6 +54,10 @@ const databaseMessages: Record<string, string> = {
     "Archivierte Gruppen sind nur lesbar und können nicht geändert werden.",
   "Item name must contain between 1 and 120 characters.":
     "Die Bezeichnung muss zwischen 1 und 120 Zeichen lang sein.",
+  "The item comment must not exceed 2000 characters.":
+    "Der Kommentar darf höchstens 2000 Zeichen lang sein.",
+  "Choose a payer for the new item.":
+    "Bitte für die neue Position eine zahlende Person auswählen.",
   "The amount must be greater than zero.": "Der Betrag muss größer als 0 sein.",
   "The payer must be a member of this group.":
     "Die zahlende Person muss Mitglied dieser Gruppe sein.",
@@ -61,6 +65,10 @@ const databaseMessages: Record<string, string> = {
     "Die zahlende Person muss ein nicht entferntes Mitglied dieser Gruppe sein.",
   "Cannot replace a payer without remaining group members.":
     "Der Zahler kann nicht entfernt werden, weil keine anderen Gruppenmitglieder verbleiben.",
+  "A member involved in an open settlement payment cannot be removed.":
+    "Das Mitglied kann nicht entfernt werden, solange es an einer Ausgleichszahlung in einer offenen Liste beteiligt ist. Bitte schließe die Liste zuerst ab oder bearbeite die Zahlung.",
+  "A settlement payment cannot be converted into a receipt or split.":
+    "Diese Ausgleichszahlung kann nicht automatisch aufgeteilt werden. Bitte schließe die Liste zuerst ab oder bearbeite die Zahlung.",
   "Cannot convert a negative item or an overfilled receipt.":
     "Das Mitglied kann nicht entfernt werden: Eine betroffene Position ist negativ oder ein Bon enthält zu hohe Unterpositionen.",
   "The existing item allocation is invalid.":

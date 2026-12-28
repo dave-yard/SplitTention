@@ -56,6 +56,28 @@ describe('ExpenseDetailPage', () => {
     fixture.detectChanges();
   });
 
+  it('shows a direct settlement without adding it to the expense total', () => {
+    page.members.set([
+      { id: 'member-1', displayName: 'Alex' } as never,
+      { id: 'member-2', displayName: 'Anna' } as never,
+    ]);
+    page.items.set([
+      item({ id: 'expense', isReceipt: false, amountCents: 60000 }),
+      item({ id: 'payment', name: 'Ausgleich', isReceipt: false, amountCents: 20000,
+        paidByMemberId: 'member-2', settlementRecipientId: 'member-1' }),
+    ]);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.expense-toolbar__title')?.textContent).toContain('600,00');
+    expect(root.querySelector('.settlement-details')?.textContent).toContain('100,00');
+    expect(root.textContent).toContain('Ausgleichszahlung an Alex');
+    const paymentRow = Array.from(root.querySelectorAll('.item-row'))
+      .find((row) => row.textContent?.includes('Ausgleichszahlung an Alex'));
+    expect(paymentRow?.textContent).toContain('Ausgleich');
+    expect(paymentRow?.textContent).toContain('01.01.2026');
+    expect(paymentRow?.textContent).toContain('200,00');
+  });
+
   it('shows a red remainder while collapsed and totals only top-level items even when searching', () => {
     const root: HTMLElement = fixture.nativeElement;
     const details = root.querySelector('details.item-children') as HTMLDetailsElement;
@@ -233,13 +255,15 @@ describe('ExpenseDetailPage', () => {
       .toBe('image/*,application/pdf');
   });
 
-  it('opens the add form and protects transferred items from modification', () => {
+  it('opens the shared dialog for adding and protects transferred items from modification', () => {
     const root: HTMLElement = fixture.nativeElement;
     root.querySelector<HTMLButtonElement>('button[aria-label="Position hinzufügen"]')!.click();
     page.transferLockedIds.set(new Set(['single']));
     page.deleteMode.set(true);
     fixture.detectChanges();
-    expect(root.querySelector('#item-kind')).not.toBeNull();
+    expect(root.querySelector('app-expense-item-dialog dialog')).not.toBeNull();
+    expect(root.querySelector('#dialog-item-kind')).not.toBeNull();
+    expect(root.querySelector('#expense-dialog-title')?.textContent).toContain('Position hinzufügen');
     expect(root.querySelector('button[aria-label="Position bearbeiten: Brot"]')).toBeNull();
     expect(root.querySelector('button[aria-label="Position löschen: Brot"]')).toBeNull();
     expect(root.textContent).toContain('Übertrag · geschützt');

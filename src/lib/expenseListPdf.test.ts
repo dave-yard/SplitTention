@@ -77,6 +77,21 @@ function item(
 const members = [member("anna", "Anna"), member("ben", "Ben")]
 
 describe("buildExpenseListPdfEntries", () => {
+  it("zeigt Ausgleichszahlungen im PDF ohne sie zu Zwischensummen zu addieren", () => {
+    const rows = buildExpenseListPdfRows({
+      nodes: buildItemNodes([
+        item({ id: "expense", name: "Einkauf", amountCents: 60000, item_date: "2026-01-01" }),
+        item({ id: "payment", name: "Zahlung", amountCents: 20000, item_date: "2026-01-01", settlementRecipientId: "ben" }),
+      ]),
+      members, rules: {}, groupDefaultSplitRule: { mode: "equal" }, sort: "date",
+    })
+    expect(rows.find((row) => row.id === "payment")).toMatchObject({
+      includeInTotals: false, name: "Zahlung (Ausgleich an Ben)",
+    })
+    const subtotals = buildExpenseListPdfEntries(rows, "date").filter((entry) => entry.kind === "subtotal")
+    expect(subtotals.map((entry) => entry.amountCents)).toEqual([60000])
+  })
+
   it("zeichnet Zwischensummen auch bei Seitenumbrüchen und behält die Gesamtsumme bei", async () => {
     await createExpenseListPdf({
       group: {

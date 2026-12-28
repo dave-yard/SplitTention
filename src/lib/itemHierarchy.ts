@@ -73,7 +73,7 @@ export function filterItemNodes(nodes: ItemNode[], searchText: string): ItemNode
 export function sumTopLevelCents(nodes: ItemNode[]) {
   return nodes.reduce(
     (sum, node) =>
-      sum + (isOpenReceipt(node.item) ? 0 : node.item.amountCents),
+      sum + (isOpenReceipt(node.item) || node.item.settlementRecipientId ? 0 : node.item.amountCents),
     0
   )
 }

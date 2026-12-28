@@ -41,6 +41,8 @@ export interface ExpenseItemInput {
   name: string
   amountCents: number
   paidByMemberId: string | null
+  settlementRecipientId?: string | null
+  wasSettlement?: boolean
   splitRule?: ExpenseSplitRule | null
   isReceipt?: boolean
   parentItemId?: string | null
@@ -727,7 +729,7 @@ export async function getExpenseItems(listId: string): Promise<ExpenseItem[]> {
   const { data, error } = await getSupabaseClient()
     .from("expense_items")
     .select(
-      "id, list_id, name, amount_cents, paid_by_member_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
+      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, category_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
     )
     .eq("list_id", listId)
 
@@ -762,6 +764,8 @@ export async function getExpenseItems(listId: string): Promise<ExpenseItem[]> {
       name: readString(row, "name"),
       amountCents: readInteger(row, "amount_cents"),
       paidByMemberId,
+      settlementRecipientId: row.settlement_recipient_id === null ? null : readString(row, "settlement_recipient_id"),
+      categoryId: row.category_id === null ? null : readString(row, "category_id"),
       isPayerAllocation: databaseRow.is_payer_allocation === true,
       isReceipt,
       processingStatus,
@@ -892,6 +896,37 @@ export async function createExpenseItem(
     throw new Error("Bitte auswählen, wer bezahlt hat.")
   }
 
+  if (input.comment !== undefined && !input.parentItemId) {
+    const { data, error } = await getSupabaseClient().rpc("create_expense_item_dialog", {
+      p_list_id: listId,
+      p_name: input.name,
+      p_amount_cents: input.amountCents,
+      p_paid_by_member_id: input.paidByMemberId,
+      p_split_rule: input.settlementRecipientId ? null : input.splitRule ?? null,
+      p_is_receipt: input.isReceipt ?? false,
+      p_recipient_id: input.settlementRecipientId ?? null,
+      p_item_date: input.item_date ?? null,
+      p_comment: input.comment ?? "",
+    })
+    if (error) throw error
+    if (typeof data !== "string") throw new Error("Die Position wurde erstellt, aber ihre ID fehlt.")
+    return data
+  }
+
+  if (input.settlementRecipientId) {
+    const { data, error } = await getSupabaseClient().rpc("create_settlement_item", {
+      p_list_id: listId,
+      p_name: input.name,
+      p_amount_cents: input.amountCents,
+      p_paid_by_member_id: input.paidByMemberId,
+      p_recipient_id: input.settlementRecipientId,
+      p_item_date: input.item_date ?? null,
+    })
+    if (error) throw error
+    if (typeof data !== "string") throw new Error("Die Position wurde erstellt, aber ihre ID fehlt.")
+    return data
+  }
+
   const { data, error } = await getSupabaseClient().rpc(
     "create_expense_item_hierarchical",
     {
@@ -932,6 +967,22 @@ export async function updateExpenseItem(
   const isReceiptHead = input.isReceipt === true && !input.parentItemId
   if (!isReceiptHead && !input.paidByMemberId) {
     throw new Error("Bitte auswählen, wer bezahlt hat.")
+  }
+
+  if (input.settlementRecipientId || input.wasSettlement) {
+    const { error } = await getSupabaseClient().rpc("update_settlement_item", {
+      p_item_id: itemId,
+      p_name: input.name,
+      p_amount_cents: input.amountCents,
+      p_paid_by_member_id: input.paidByMemberId,
+      p_recipient_id: input.settlementRecipientId ?? null,
+      p_is_receipt: input.isReceipt ?? false,
+      p_split_rule: input.settlementRecipientId ? null : input.splitRule ?? null,
+      p_item_date: itemIsoDate,
+      p_comment: input.comment ?? "",
+    })
+    if (error) throw error
+    return
   }
 
   const { error } = await getSupabaseClient().rpc(

@@ -2,7 +2,7 @@
   (cancel)="onCancel($event)" (click)="onBackdropClick($event)">
   <div class="expense-dialog__header">
     <h2 id="expense-dialog-title">
-      {{ showTransfer ? 'In andere Liste übertragen' : 'Position bearbeiten' }}
+      {{ showTransfer ? 'In andere Liste übertragen' : creating ? 'Position hinzufügen' : 'Position bearbeiten' }}
     </h2>
     <button class="expense-dialog__close" type="button" aria-label="Dialog schließen"
       [disabled]="busy" (click)="close()">
@@ -26,7 +26,7 @@
         <div class="expense-dialog__row">
           <div>
             <label for="dialog-item-amount">Betrag (€)</label>
-            <input id="dialog-item-amount" name="amount" [(ngModel)]="amount"
+            <input id="dialog-item-amount" name="amount" [ngModel]="amount" (ngModelChange)="setAmount($event)"
               required inputmode="decimal" />
           </div>
           @if (!item.parentItemId) {
@@ -39,7 +39,7 @@
         </div>
 
         <div class="expense-dialog__row">
-          @if (!item.parentItemId) {
+          @if (!item.parentItemId && !isSettlement) {
             <div>
               <label for="dialog-item-kind">Art der Position</label>
               <select id="dialog-item-kind" name="kind" [(ngModel)]="isReceipt">
@@ -54,8 +54,8 @@
           <div>
             <label for="dialog-item-payer">Bezahlt von</label>
             <select id="dialog-item-payer" name="payer" [(ngModel)]="payerId"
-              [required]="!isReceipt">
-              @if (isReceipt && !item.parentItemId) { <option value="">Aufgeteilt</option> }
+              [required]="creating || isSettlement || !isReceipt || !!item.parentItemId">
+              @if (!creating && !isSettlement && isReceipt && !item.parentItemId) { <option value="">Aufgeteilt</option> }
               @for (member of members; track member.id) {
                 @if (member.membershipStatus !== 'removed') {
                   <option [value]="member.id">{{ member.displayName }}</option>
@@ -65,6 +65,7 @@
           </div>
         </div>
 
+        @if (!isSettlement) {
         <section class="expense-dialog__distribution" aria-labelledby="dialog-distribution-title">
           <div>
             <h3 id="dialog-distribution-title">Verteilung</h3>
@@ -73,34 +74,79 @@
               · Gruppenstandard: {{ groupDefaultLabel }}
             </p>
           </div>
-          @if (canEditSplits && (splitRule.mode === 'equal' || splitRule.mode === 'complete')) {
+          @if (canEditSplits) {
             <label class="sr-only" for="dialog-split-mode">Aufteilungsmodus</label>
-            <select id="dialog-split-mode" name="splitMode" [ngModel]="splitRule.mode"
+            <select id="dialog-split-mode" name="splitMode" [ngModel]="splitMode"
               (ngModelChange)="changeSplitMode($event)">
               <option value="equal">Gleichmäßig auf alle Gruppenmitglieder</option>
               <option value="complete">Gesamtbetrag einer Person zuordnen</option>
+              <option value="percentage">Prozentual</option>
+              <option value="fixed">Fester Betrag</option>
             </select>
+            @if (splitMode === 'equal' || splitMode === 'complete') {
             <fieldset>
               <legend>Übernimmt den gesamten Betrag</legend>
               @for (member of members; track member.id) {
                 @if (member.membershipStatus !== 'removed') {
                   <label class="expense-dialog__member-option">
                     <input type="radio" name="completeMember" [value]="member.id"
-                      [checked]="splitRule.mode === 'complete' && completeMemberId === member.id"
+                      [checked]="splitMode === 'complete' && completeMemberId === member.id"
                       (change)="setCompleteMember(member.id)" />
                     <span>{{ member.displayName }}</span>
                   </label>
                 }
               }
             </fieldset>
-          } @else if (canEditSplits && splitRule.mode !== 'equal' && splitRule.mode !== 'complete') {
-            <p class="muted">Diese individuelle Aufteilung kann hier nicht angepasst werden.</p>
+            } @else if (splitMode === 'percentage' || splitMode === 'fixed') {
+              <fieldset>
+                <legend>{{ splitMode === 'percentage' ? 'Prozentanteile' : 'Festbeträge (€)' }}</legend>
+                @for (member of activeMembers; track member.id) {
+                  <label [for]="'dialog-share-' + member.id">{{ member.displayName }}</label>
+                  @if (splitMode === 'percentage') {
+                    <input [id]="'dialog-share-' + member.id" [name]="'share-' + member.id"
+                      inputmode="decimal" [ngModel]="percentageDrafts[member.id]"
+                      (ngModelChange)="percentageDrafts[member.id] = $event" />
+                  } @else {
+                    <input [id]="'dialog-share-' + member.id" [name]="'share-' + member.id"
+                      inputmode="decimal" [ngModel]="fixedDrafts[member.id]"
+                      (ngModelChange)="setFixedDraft(member.id, $event)" />
+                  }
+                }
+              </fieldset>
+              <p class="muted">
+                {{ splitMode === 'percentage' ? 'Die Anteile müssen zusammen 100 % ergeben.' : 'Ein verbleibender Betrag wird nach dem Gruppenstandard verteilt.' }}
+              </p>
+            }
+            @if (splitError) { <p class="notice error" role="alert">{{ splitError }}</p> }
           }
         </section>
+        }
+        @if (!item.parentItemId) {
+          <label class="expense-dialog__member-option" for="dialog-is-settlement">
+            <input id="dialog-is-settlement" name="isSettlement" type="checkbox"
+              [(ngModel)]="isSettlement" [disabled]="hasChildren" />
+            <span>Ausgleichszahlung</span>
+          </label>
+          @if (hasChildren) {
+            <p class="muted">Ein Bon mit Unterpositionen kann nicht zur Ausgleichszahlung werden.</p>
+          }
+          @if (isSettlement) {
+            <label for="dialog-item-recipient">Empfangen von</label>
+            <select id="dialog-item-recipient" name="recipient" [(ngModel)]="settlementRecipientId" required>
+              <option value="">Mitglied auswählen</option>
+              @for (member of activeMembers; track member.id) {
+                @if (member.id !== payerId) {
+                  <option [value]="member.id">{{ member.displayName }}</option>
+                }
+              }
+            </select>
+            <p class="muted">Die Zahlung wird vollständig zwischen den beiden Personen verrechnet und zählt nicht zur Gesamtsumme.</p>
+          }
+        }
       </div>
 
       <footer class="expense-dialog__footer">
-        @if (canTransfer) {
+        @if (canTransfer && !isSettlement) {
           <app-button variant="secondary" [disabled]="busy"
             (activated)="showTransfer = true; targetListId = ''">
             In andere Liste übertragen

@@ -2,13 +2,13 @@ CREATE OR REPLACE FUNCTION public.update_expense_item_with_split(p_item_id uuid,
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO ''
 AS $function$
 declare
   target_group_id uuid;
-  target_amount_cents bigint;
 begin
-  select el.group_id, ei.amount_cents
-  into target_group_id, target_amount_cents
+  select el.group_id
+  into target_group_id
   from public.expense_items ei
   join public.expense_lists el on el.id = ei.list_id
   where ei.id = p_item_id;
@@ -21,7 +21,7 @@ begin
     perform public.validate_split_rule(
       target_group_id,
       p_split_rule,
-      target_amount_cents
+      p_amount_cents
     );
   end if;
 

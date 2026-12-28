@@ -7,6 +7,7 @@ export interface SettlementItem {
   id: string
   amountCents: number
   paidByMemberId: string | null
+  settlementRecipientId?: string | null
 }
 
 export interface SettlementBalance {
@@ -37,6 +38,23 @@ export function calculateSettlement(
   for (const item of items) {
     if (!item.paidByMemberId || !balanceByMember.has(item.paidByMemberId)) {
       throw new Error("Die zahlende Person gehört nicht zu dieser Gruppe.")
+    }
+
+    if (item.settlementRecipientId) {
+      if (!balanceByMember.has(item.settlementRecipientId) ||
+          item.settlementRecipientId === item.paidByMemberId ||
+          !Number.isSafeInteger(item.amountCents) || item.amountCents <= 0) {
+        throw new Error("Die Ausgleichszahlung ist ungültig.")
+      }
+      balanceByMember.set(
+        item.paidByMemberId,
+        balanceByMember.get(item.paidByMemberId)! + item.amountCents
+      )
+      balanceByMember.set(
+        item.settlementRecipientId,
+        balanceByMember.get(item.settlementRecipientId)! - item.amountCents
+      )
+      continue
     }
 
     const shares = calculateExpenseSplit(

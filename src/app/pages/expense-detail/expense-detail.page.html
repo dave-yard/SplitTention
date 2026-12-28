@@ -74,7 +74,7 @@
               ariaLabel="Position hinzufügen"
               [ariaExpanded]="showItemForm()"
               [disabled]="busy()"
-              (activated)="showItemForm.set(!showItemForm())"
+              (activated)="startAddItem()"
               >+</app-button
             >
           }
@@ -90,64 +90,6 @@
       />
     </div>
     <section class="card expense-items rounded-none! border-t-0!">
-      @if (list()!.status === 'open' && canCreate() && showItemForm()) {
-        <form class="card item-form mb-5" (ngSubmit)="addItem()" #itemForm="ngForm">
-          <h2>Position hinzufügen</h2>
-          <label for="item-kind">Art der Position</label>
-          <select id="item-kind" name="itemKind" [(ngModel)]="itemIsReceipt">
-            <option [ngValue]="false">Einzelposition</option>
-            <option [ngValue]="true">Bon / Überposition</option>
-          </select>
-          <div class="form-grid mb-4 grid grid-cols-[2fr_1fr_1fr] gap-3 max-[680px]:grid-cols-1 max-[680px]:gap-[.2rem] [&_input]:w-full [&_select]:w-full">
-            <div>
-              <label for="item-name">Bezeichnung</label>
-              <input
-                id="item-name"
-                name="itemName"
-                [(ngModel)]="itemName"
-                required
-                maxlength="120"
-                placeholder="z. B. Einkauf"
-              />
-            </div>
-            <div>
-              <label for="item-amount">Betrag (€)</label>
-              <input
-                id="item-amount"
-                name="itemAmount"
-                [(ngModel)]="itemAmount"
-                required
-                inputmode="decimal"
-                placeholder="12,50"
-              />
-            </div>
-            <div>
-              <label for="item-payer">Bezahlt von</label>
-              <select id="item-payer" name="payer" [(ngModel)]="payerId" required>
-                <option value="">Mitglied auswählen</option>
-                @for (member of members(); track member.id) {
-                  <option [value]="member.id">{{ member.displayName }}</option>
-                }
-              </select>
-            </div>
-            <div>
-              <label for="new-item-date">Datum und Uhrzeit</label>
-              <app-date-time-picker
-                id="new-item-date"
-                [value]="itemDate"
-                (valueChange)="itemDate = $event"
-              />
-            </div>
-          </div>
-          <app-button variant="primary" type="submit" [disabled]="itemForm.invalid || busy()"
-            >Position speichern</app-button
-          >
-          <app-button [disabled]="busy()" (activated)="showItemForm.set(false)"
-            >Abbrechen</app-button
-          >
-        </form>
-      }
-
       @if (items().length === 0) {
         <p class="muted">Noch keine Positionen in dieser Liste.</p>
       } @else {
@@ -263,6 +205,9 @@
               @if (isTransferLocked(item)) {
                 <span class="badge neutral">Übertrag · geschützt</span>
               }
+              @if (item.settlementRecipientId) {
+                <span class="badge neutral">Ausgleichszahlung an {{ payerName(item.settlementRecipientId) }}</span>
+              }
               <p class="muted">
                 {{ payerName(item.paidByMemberId) }} ·
                 {{ item.item_date | date: 'mediumDate' : '' : 'de-DE' }}
@@ -351,6 +296,21 @@
         </ng-template>
       }
     </section>
+    @if (showItemForm() && newItem; as draftItem) {
+      <app-expense-item-dialog
+        [item]="draftItem"
+        [creating]="true"
+        [members]="members()"
+        [canEditSplits]="canEditSplits()"
+        [splitRule]="editSplitRule"
+        [groupDefaultSplitRule]="groupDefaultSplitRule()"
+        [busy]="busy()"
+        [error]="error()"
+        (splitRuleChange)="setEditSplitRule($event)"
+        (save)="addItem($event)"
+        (closed)="showItemForm.set(false); newItem = null"
+      />
+    }
     @if (editingItem(); as editedItem) {
       <app-expense-item-dialog
         [item]="editedItem"

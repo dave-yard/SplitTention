@@ -71,6 +71,7 @@ BEGIN
     SELECT e.id,
            e.is_receipt,
            e.paid_by_member_id,
+           e.settlement_recipient_id,
            CASE
              WHEN e.is_receipt THEN
                e.amount_cents
@@ -113,6 +114,19 @@ BEGIN
     UPDATE expense_list_closing_balances
     SET balance_cents = balance_cents + v_item.amount_cents
     WHERE member_id = v_item.paid_by_member_id;
+
+    IF v_item.settlement_recipient_id IS NOT NULL THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM public.group_members gm
+        WHERE gm.id = v_item.settlement_recipient_id AND gm.group_id = v_group_id
+      ) THEN
+        RAISE EXCEPTION 'The settlement recipient is not a group member.';
+      END IF;
+      UPDATE expense_list_closing_balances
+      SET balance_cents = balance_cents - v_item.amount_cents
+      WHERE member_id = v_item.settlement_recipient_id;
+      CONTINUE;
+    END IF;
 
     FOR v_split IN
       SELECT *

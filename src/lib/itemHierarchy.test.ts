@@ -25,6 +25,15 @@ function item(overrides: Partial<ExpenseItem> & { id: string }): ExpenseItem {
 }
 
 describe("itemHierarchy", () => {
+  it("schließt Ausgleichszahlungen nur aus der Gesamtsumme aus", () => {
+    const nodes = buildItemNodes([
+      item({ id: "expense", amountCents: 60000 }),
+      item({ id: "payment", amountCents: 20000, settlementRecipientId: "b" }),
+    ])
+    expect(sumTopLevelCents(nodes)).toBe(60000)
+    expect(toSettlementItems(nodes).map((entry) => entry.id)).toEqual(["expense", "payment"])
+  })
+
   const items = [
     item({
       id: "bon",

@@ -180,7 +180,7 @@ export function buildExpenseListPdfRows({
           })
         }
       }
-    } else {
+    } else if (!item.settlementRecipientId) {
       addItemShares(
         sharesByMemberId,
         item.amountCents,
@@ -194,12 +194,14 @@ export function buildExpenseListPdfRows({
     return {
       id: item.id,
       parentId: null,
-      name: item.name,
+      name: item.settlementRecipientId
+        ? `${item.name} (Ausgleich an ${members.find((member) => member.id === item.settlementRecipientId)?.displayName ?? "Unbekannt"})`
+        : item.name,
       date: item.item_date,
       payerId: item.paidByMemberId,
       amountCents: item.amountCents,
       sharesByMemberId,
-      includeInTotals: true,
+      includeInTotals: !item.settlementRecipientId,
       detailRows,
     }
   })
@@ -246,7 +248,7 @@ export function buildExpenseListPdfEntries(
   const entries: ExpenseListPdfEntry[] = []
   const groups: { main: ExpenseListPdfRow; details: ExpenseListPdfRow[] }[] = []
   for (const row of rows) {
-    if (row.includeInTotals) {
+    if (row.parentId === null) {
       groups.push({ main: row, details: [] })
     } else {
       const group = groups[groups.length - 1]
@@ -265,6 +267,7 @@ export function buildExpenseListPdfEntries(
     const sharesByMemberId = new Map<string, number>()
     let amountCents = 0
     for (const row of subtotalRows) {
+      if (!row.includeInTotals) continue
       amountCents += row.amountCents
       for (const [memberId, share] of row.sharesByMemberId) {
         sharesByMemberId.set(
@@ -682,7 +685,7 @@ export async function createExpenseListPdf({
   doc.setFont("helvetica", "normal")
   doc.setFontSize(7)
   doc.setTextColor(90)
-  doc.text("Saldo = selbst bezahlt minus eigener Kostenanteil.", margin, y + 12)
+  doc.text("Saldo = selbst bezahlt minus Kostenanteil und erhaltene Ausgleichszahlungen.", margin, y + 12)
   doc.setTextColor(0)
   y += summaryHeadingHeight + 2
 
@@ -690,7 +693,7 @@ export async function createExpenseListPdf({
   doc.setFillColor(238, 241, 237)
   doc.rect(margin, y, contentWidth, summaryRowHeight, "F")
   doc.setFont("helvetica", "bold")
-  ;["Person", "Bezahlt", "Kostenanteil", "Berechnung"].forEach(
+  ;["Person", "Bezahlt", "Anteil + Ausgleich", "Berechnung"].forEach(
     (text, index) => {
       const x =
         margin +
@@ -717,7 +720,9 @@ export async function createExpenseListPdf({
         sum +
         (row.includeInTotals ? (row.sharesByMemberId.get(member.id) ?? 0) : 0),
       0
-    )
+    ) + settlementItems
+      .filter((item) => item.settlementRecipientId === member.id)
+      .reduce((sum, item) => sum + item.amountCents, 0)
     const values = [
       member.displayName,
       formatCents(paidCents),

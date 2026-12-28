@@ -88,6 +88,16 @@ beforeEach(() => {
 
 describe("recurringService", () => {
   describe("copyItemsToNextPeriod", () => {
+    it("copies expenses but does not repeat actual settlement payments", async () => {
+      vi.mocked(getExpenseItems).mockResolvedValue([
+        mockItems[0],
+        { ...mockItems[1], id: "payment", parentItemId: null, settlementRecipientId: "m1" },
+      ])
+      await copyItemsToNextPeriod("list-rec-1", "list-rec-2")
+      expect(createExpenseItem).toHaveBeenCalledTimes(1)
+      expect(createExpenseItem).toHaveBeenCalledWith("list-rec-2", expect.objectContaining({ name: mockItems[0].name }))
+    })
+
     it("copies top-level items and subpositions with their split rules", async () => {
       await copyItemsToNextPeriod("list-rec-1", "list-rec-2")
 

@@ -38,7 +38,6 @@ import { isOpenReceipt } from '../../../lib/receiptProcessing';
 import { AuthService } from '../../auth/auth.service';
 import type { ExpenseSplitRule } from '../../../lib/expenseSplit';
 import { ButtonComponent } from '../../components/button/button';
-import { DateTimePickerComponent } from '../../components/date-time-picker/date-time-picker';
 import { ExpenseItemDialogComponent, type ExpenseItemEditValues } from '../../components/expense-item-dialog/expense-item-dialog';
 import { SearchHighlightPipe } from '../../components/search-highlight/search-highlight';
 
@@ -46,7 +45,7 @@ import { SearchHighlightPipe } from '../../components/search-highlight/search-hi
   selector: 'app-expense-detail',
   imports: [
     CurrencyPipe, DatePipe, NgTemplateOutlet, FormsModule, RouterLink,
-    ButtonComponent, DateTimePickerComponent, ExpenseItemDialogComponent, SearchHighlightPipe,
+    ButtonComponent, ExpenseItemDialogComponent, SearchHighlightPipe,
   ],
   templateUrl: './expense-detail.page.html',
 })
@@ -125,14 +124,11 @@ export class ExpenseDetailPage implements OnInit {
   readonly editingItemId = signal<string | null>(null);
   readonly addingChildToId = signal<string | null>(null);
   searchText = '';
-  itemName = '';
-  itemAmount = '';
-  itemIsReceipt = false;
+  newItem: ExpenseItem | null = null;
   payerId = '';
   childName = '';
   childAmount = '';
   childPayerId = '';
-  itemDate = new Date().toISOString();
   editSplitRule: ExpenseSplitRule = { mode: 'equal' };
   receiptAmount = '';
 
@@ -211,27 +207,46 @@ export class ExpenseDetailPage implements OnInit {
     return this.members().find((member) => member.id === memberId)?.displayName ?? 'Unbekannt';
   }
 
-  async addItem(): Promise<void> {
-    const cents = parseSignedAmountToCents(this.itemAmount);
+  startAddItem(): void {
+    const now = new Date().toISOString();
+    this.error.set('');
+    this.editingItemId.set(null);
+    this.editSplitRule = this.groupDefaultSplitRule();
+    this.newItem = {
+      id: 'new-item', listId: this.listId, name: '', amountCents: 0,
+      paidByMemberId: this.payerId || null, isPayerAllocation: false, isReceipt: false,
+      processingStatus: 'completed', parentItemId: null, comment: null,
+      item_date: now, createdAt: now,
+    };
+    this.showItemForm.set(true);
+  }
+
+  async addItem(values: ExpenseItemEditValues): Promise<void> {
+    const cents = parseSignedAmountToCents(values.amount);
     if (cents === null || cents === 0) {
       this.error.set('Bitte einen gültigen Betrag ungleich 0 eingeben.');
+      return;
+    }
+    if (values.isSettlement &&
+        (cents <= 0 || !values.settlementRecipientId || values.settlementRecipientId === values.payerId)) {
+      this.error.set('Bitte einen positiven Betrag und zwei verschiedene Personen für die Ausgleichszahlung auswählen.');
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
       await createExpenseItem(this.listId, {
-        name: this.itemName.trim(),
+        name: values.name,
         amountCents: cents,
-        paidByMemberId: this.payerId,
-        isReceipt: this.itemIsReceipt,
-        item_date: this.itemDate,
+        paidByMemberId: values.payerId || null,
+        isReceipt: values.isReceipt,
+        settlementRecipientId: values.isSettlement ? values.settlementRecipientId : null,
+        splitRule: !values.isSettlement && this.canEditSplits() ? this.editSplitRule : null,
+        comment: values.comment,
+        item_date: values.itemDate,
       });
-      this.itemName = '';
-      this.itemAmount = '';
-      this.itemIsReceipt = false;
-      this.itemDate = new Date().toISOString();
       this.showItemForm.set(false);
+      this.newItem = null;
       await this.load();
     } catch (error) {
       this.error.set(getActionErrorMessage(error));
@@ -314,7 +329,7 @@ export class ExpenseDetailPage implements OnInit {
 
   canTransferItem(item: ExpenseItem): boolean {
     return this.list()?.status === 'open' && this.canCreate() &&
-      !item.isPayerAllocation && !this.isTransferLocked(item) &&
+      !item.isPayerAllocation && !item.settlementRecipientId && !this.isTransferLocked(item) &&
       this.isReceiptCompleteOrSingle(item) && this.transferTargets().length > 0;
   }
 
@@ -350,6 +365,8 @@ export class ExpenseDetailPage implements OnInit {
       this.error.set('');
       try {
         this.editSplitRule = await getExpenseItemSplitRule(item.id);
+        this.showItemForm.set(false);
+        this.newItem = null;
         this.editingItemId.set(item.id);
       } catch (error) {
         this.error.set(getActionErrorMessage(error));
@@ -370,6 +387,11 @@ export class ExpenseDetailPage implements OnInit {
         this.error.set('Bitte einen gültigen Betrag ungleich 0 eingeben.');
         return;
       }
+      if (values.isSettlement &&
+          (cents <= 0 || !values.settlementRecipientId || values.settlementRecipientId === values.payerId)) {
+        this.error.set('Bitte einen positiven Betrag und zwei verschiedene Personen für die Ausgleichszahlung auswählen.');
+        return;
+      }
       this.busy.set(true);
       this.error.set('');
       try {
@@ -377,10 +399,12 @@ export class ExpenseDetailPage implements OnInit {
           name: values.name,
           amountCents: cents,
           paidByMemberId: values.payerId || null,
-          splitRule: this.canEditSplits() ? this.editSplitRule : null,
+          splitRule: !values.isSettlement && this.canEditSplits() ? this.editSplitRule : null,
           isReceipt: values.isReceipt,
+          settlementRecipientId: values.isSettlement ? values.settlementRecipientId : null,
+          wasSettlement: !!item.settlementRecipientId,
           parentItemId: item.parentItemId,
-          comment: values.comment || null,
+          comment: values.comment,
           item_date: values.itemDate,
           syncChildrenPaidBy: false,
         });

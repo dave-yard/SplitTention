@@ -56,6 +56,8 @@ export interface ExpenseItem {
   name: string
   amountCents: number
   paidByMemberId: string | null
+  settlementRecipientId?: string | null
+  categoryId?: string | null
   isPayerAllocation: boolean
   isReceipt: boolean
   processingStatus: ReceiptProcessingStatus
@@ -73,6 +75,8 @@ export interface ExpenseItemDatabaseRow {
   name: string
   amount_cents: number
   paid_by_member_id: string | null
+  settlement_recipient_id: string | null
+  category_id: string | null
   is_payer_allocation: boolean
   is_receipt: boolean
   processing_status: ReceiptProcessingStatus

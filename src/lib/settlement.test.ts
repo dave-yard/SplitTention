@@ -4,6 +4,36 @@ import { calculateSettlement } from "@/lib/settlement"
 const equal = { mode: "equal" } as const
 
 describe("calculateSettlement", () => {
+  it("verrechnet eine Ausgleichszahlung vollständig zwischen Zahler und Empfänger", () => {
+    const result = calculateSettlement(
+      [
+        { id: "expense", amountCents: 60000, paidByMemberId: "b" },
+        { id: "payment", amountCents: 20000, paidByMemberId: "a", settlementRecipientId: "b" },
+      ],
+      { payment: { mode: "complete", memberId: "c" } },
+      ["a", "b", "c"],
+      equal
+    )
+    expect(result.balances).toEqual([
+      { memberId: "a", balanceCents: 0 },
+      { memberId: "b", balanceCents: 20000 },
+      { memberId: "c", balanceCents: -20000 },
+    ])
+    expect(result.transfers).toEqual([
+      { fromMemberId: "c", toMemberId: "b", amountCents: 20000 },
+    ])
+  })
+
+  it("weist ungültige Ausgleichszahlungen zurück", () => {
+    for (const payment of [
+      { id: "p", amountCents: 100, paidByMemberId: "a", settlementRecipientId: "a" },
+      { id: "p", amountCents: 100, paidByMemberId: "a", settlementRecipientId: "x" },
+      { id: "p", amountCents: -100, paidByMemberId: "a", settlementRecipientId: "b" },
+    ]) {
+      expect(() => calculateSettlement([payment], {}, ["a", "b"], equal)).toThrow("Ausgleichszahlung")
+    }
+  })
+
   it("verrechnet das Beispiel aus den Anforderungen", () => {
     const settlement = calculateSettlement(
       [

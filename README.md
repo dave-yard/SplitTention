@@ -24,6 +24,16 @@ Beim Öffnen einer Gruppe werden fällige monatliche Listenperioden nachgeholt.
 Dabei bestimmt der Periodenmonat im Listennamen die nächste Fälligkeit, auch
 wenn eine frühere Liste verspätet erstellt wurde.
 
+Ausgleichszahlungen werden als eigene Positionsart mit Zahler und Empfänger
+erfasst. Sie verändern die offenen Salden, nicht aber die Ausgabensumme, und
+werden nicht in die nächste wiederkehrende Periode übernommen. Beteiligte
+Mitglieder können erst nach Abschluss der offenen Liste oder Bearbeitung der
+Zahlung entfernt werden. Vor der Nutzung
+müssen die zugehörigen Supabase-Migrationen eingespielt werden. Die neue
+Kategorientabelle und das optionale Kategorienfeld sind zunächst nur vorbereitet.
+Neue und bestehende Positionen verwenden denselben Dialog; für die Verteilung
+stehen gleichmäßige, vollständige, prozentuale und feste Anteile zur Verfügung.
+
 ## GitHub Pages
 
 Der Workflow [deploy-pages.yml](./.github/workflows/deploy-pages.yml) erstellt

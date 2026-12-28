@@ -54,7 +54,7 @@ async function copyPeriodContents(
   const parentMap = new Map<string, string>()
 
   // 1. Erst Hauptpositionen (ohne parentItemId) anlegen
-  for (const item of items.filter((i) => !i.parentItemId)) {
+  for (const item of items.filter((i) => !i.parentItemId && !i.settlementRecipientId)) {
     const newId = await createExpenseItem(targetListId, {
       name: item.name,
       amountCents: item.amountCents,
