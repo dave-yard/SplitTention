@@ -7,9 +7,14 @@ import {
 import { formatCents } from "./money"
 import { calculateSettlement } from "./settlement"
 import { isOpenReceipt } from "./receiptProcessing"
-import type { ExpenseList, Group, GroupMember } from "@/types/group"
+import type {
+  ExpenseItem,
+  ExpenseList,
+  Group,
+  GroupMember,
+} from "@/types/group"
 
-export type ExpenseListPdfSort = "date" | "alphabetical"
+export type ExpenseListPdfSort = "date" | "alphabetical" | "category"
 
 export interface ExpenseListPdfRow {
   id: string
@@ -17,6 +22,7 @@ export interface ExpenseListPdfRow {
   name: string
   date: string
   payerId: string | null
+  category: string
   amountCents: number
   sharesByMemberId: Map<string, number>
   includeInTotals: boolean
@@ -37,6 +43,7 @@ interface BuildExpenseListPdfRowsOptions {
   rules: Record<string, ExpenseSplitRule> | null | undefined
   groupDefaultSplitRule: ExpenseSplitRule
   sort: ExpenseListPdfSort
+  categoryNamesById?: Readonly<Record<string, string>>
 }
 
 interface CreateExpenseListPdfOptions extends BuildExpenseListPdfRowsOptions {
@@ -101,8 +108,107 @@ export function buildExpenseListPdfRows({
   rules,
   groupDefaultSplitRule,
   sort,
+  categoryNamesById = {},
 }: BuildExpenseListPdfRowsOptions): ExpenseListPdfRow[] {
   const memberIds = members.map((member) => member.id)
+  const categoryName = (categoryId: string | null | undefined) =>
+    categoryId ? (categoryNamesById[categoryId] ?? "-") : "-"
+
+  if (sort === "category") {
+    const categoryRows: ExpenseListPdfRow[] = []
+    const addCategoryRow = (
+      source: ExpenseItem,
+      amountCents: number,
+      name: string,
+      category: string,
+      splitRule: ExpenseSplitRule,
+      includeInTotals = true,
+    ) => {
+      const sharesByMemberId = new Map(
+        memberIds.map((memberId) => [memberId, 0])
+      )
+      if (includeInTotals) {
+        addItemShares(
+          sharesByMemberId,
+          amountCents,
+          memberIds,
+          splitRule,
+          groupDefaultSplitRule,
+          source.id
+        )
+      }
+      categoryRows.push({
+        id: source.id,
+        parentId: null,
+        name,
+        date: source.item_date,
+        payerId: source.paidByMemberId,
+        category,
+        amountCents,
+        sharesByMemberId,
+        includeInTotals,
+      })
+    }
+
+    for (const node of nodes) {
+      if (isOpenReceipt(node.item)) continue
+      const { item, remainderCents } = node
+      if (item.settlementRecipientId) {
+        addCategoryRow(
+          item,
+          item.amountCents,
+          `${item.name} (Ausgleich an ${members.find((member) => member.id === item.settlementRecipientId)?.displayName ?? "Unbekannt"})`,
+          "Ausgleich",
+          groupDefaultSplitRule,
+          false,
+        )
+        continue
+      }
+      if (!item.isReceipt) {
+        addCategoryRow(
+          item,
+          item.amountCents,
+          item.name,
+          categoryName(item.categoryId),
+          rules?.[item.id] ?? groupDefaultSplitRule,
+        )
+        continue
+      }
+      if (remainderCents < 0) {
+        throw new Error(
+          `Die Unterpositionen von „${item.name}“ übersteigen die Bon-Summe.`
+        )
+      }
+      if (remainderCents !== 0) {
+        addCategoryRow(
+          item,
+          remainderCents,
+          item.name,
+          categoryName(item.categoryId),
+          rules?.[item.id] ?? groupDefaultSplitRule,
+        )
+      }
+      for (const child of node.children) {
+        addCategoryRow(
+          child,
+          child.amountCents,
+          `${item.name}: ${child.name}`,
+          child.isPayerAllocation
+            ? "Ausgleich"
+            : categoryName(child.categoryId ?? item.categoryId),
+          rules?.[child.id] ?? groupDefaultSplitRule,
+          !child.isPayerAllocation,
+        )
+      }
+    }
+
+    return categoryRows.sort((first, second) =>
+      first.category.localeCompare(second.category, "de", { sensitivity: "base" }) ||
+      first.name.localeCompare(second.name, "de", { sensitivity: "base" }) ||
+      first.date.localeCompare(second.date)
+    )
+  }
+
   const mainRows = nodes
     .filter((node) => !isOpenReceipt(node.item))
     .map((node) => {
@@ -111,6 +217,7 @@ export function buildExpenseListPdfRows({
     const sharesByMemberId = new Map(memberIds.map((memberId) => [memberId, 0]))
     const detailRows: ExpenseListPdfRow[] = []
     const mainRule = rules?.[item.id] ?? groupDefaultSplitRule
+    const receiptCategories = new Set<string>()
 
     if (item.isReceipt) {
       if (remainderCents < 0) {
@@ -137,6 +244,9 @@ export function buildExpenseListPdfRows({
             name: child.name,
             date: child.item_date,
             payerId: child.paidByMemberId,
+            category: child.isPayerAllocation
+              ? "Ausgleich"
+              : categoryName(child.categoryId ?? item.categoryId),
             amountCents: child.amountCents,
             sharesByMemberId: new Map(
               memberIds.map((memberId) => [memberId, 0])
@@ -145,6 +255,7 @@ export function buildExpenseListPdfRows({
             })
           continue
         }
+        receiptCategories.add(categoryName(child.categoryId ?? item.categoryId))
         addItemShares(
           sharesByMemberId,
           child.amountCents,
@@ -174,11 +285,15 @@ export function buildExpenseListPdfRows({
             name: child.name,
             date: child.item_date,
             payerId: child.paidByMemberId,
+            category: categoryName(child.categoryId ?? item.categoryId),
             amountCents: child.amountCents,
             sharesByMemberId: childShares,
             includeInTotals: false,
           })
         }
+      }
+      if (remainderCents > 0) {
+        receiptCategories.add(categoryName(item.categoryId))
       }
     } else if (!item.settlementRecipientId) {
       addItemShares(
@@ -199,6 +314,14 @@ export function buildExpenseListPdfRows({
         : item.name,
       date: item.item_date,
       payerId: item.paidByMemberId,
+      category: item.settlementRecipientId
+        ? "Ausgleich"
+        : item.isReceipt
+          ? receiptCategories.size > 1
+            ? "Mehrere Kategorien"
+            : receiptCategories.values().next().value ??
+              categoryName(item.categoryId)
+          : categoryName(item.categoryId),
       amountCents: item.amountCents,
       sharesByMemberId,
       includeInTotals: !item.settlementRecipientId,
@@ -300,6 +423,27 @@ export function buildExpenseListPdfEntries(
         `Zwischensumme KW ${week.slice(5)}/${week.slice(0, 4)}`,
         weekRows
       )
+    }
+  } else if (sort === "category") {
+    for (let i = 0; i < groups.length;) {
+      let end = i + 1
+      while (
+        end < groups.length &&
+        groups[end].main.category.localeCompare(
+          groups[i].main.category,
+          "de",
+          { sensitivity: "base" }
+        ) === 0
+      ) {
+        end += 1
+      }
+      const categoryGroups = groups.slice(i, end)
+      for (const group of categoryGroups) addItems(group)
+      addSubtotal(
+        `Zwischensumme ${groups[i].main.category}`,
+        categoryGroups.map((group) => group.main)
+      )
+      i = end
     }
   } else {
     let otherRows: ExpenseListPdfRow[] = []
@@ -416,6 +560,7 @@ export async function createExpenseListPdf({
   rules,
   groupDefaultSplitRule,
   sort,
+  categoryNamesById,
 }: CreateExpenseListPdfOptions) {
   if (members.length === 0) {
     throw new Error("Für die PDF-Ausgabe werden Gruppenmitglieder benötigt.")
@@ -427,6 +572,7 @@ export async function createExpenseListPdf({
     rules,
     groupDefaultSplitRule,
     sort,
+    categoryNamesById,
   })
   const entries = buildExpenseListPdfEntries(rows, sort)
   const orientation = members.length > 4 ? "landscape" : "portrait"
@@ -438,21 +584,25 @@ export async function createExpenseListPdf({
   const margin = 12
   const contentWidth = pageWidth - margin * 2
   const dateWidth = 23
+  const categoryWidth = 28
   const payerWidth = 29
   const amountWidth = 25
   const shareWidth = Math.min(
     30,
-    (contentWidth - dateWidth - payerWidth - amountWidth - 40) / members.length
+    (contentWidth - dateWidth - categoryWidth - payerWidth - amountWidth - 40) /
+      members.length
   )
   const positionWidth =
     contentWidth -
     dateWidth -
+    categoryWidth -
     payerWidth -
     amountWidth -
     shareWidth * members.length
   const columnWidths = [
     dateWidth,
     positionWidth,
+    categoryWidth,
     payerWidth,
     amountWidth,
     ...members.map(() => shareWidth),
@@ -479,7 +629,9 @@ export async function createExpenseListPdf({
       `${group.name} · Hauptpositionen · ${
         sort === "date"
           ? "Sortierung nach Datum, ältestes zuerst"
-          : "Alphabetische Sortierung"
+          : sort === "alphabetical"
+            ? "Alphabetische Sortierung"
+            : "Sortierung nach Kategorie"
       }`,
       margin,
       24
@@ -495,6 +647,7 @@ export async function createExpenseListPdf({
     const headers = [
       "Datum",
       "Position",
+      "Kategorie",
       "Bezahlt von",
       "Gesamt",
       ...members.map((member) => member.displayName),
@@ -502,7 +655,7 @@ export async function createExpenseListPdf({
     let x = margin
     headers.forEach((header, index) => {
       const lines = fitText(doc, header, columnWidths[index] - 2, 2)
-      const isAmount = index >= 3
+      const isAmount = index >= 4
       doc.text(
         lines,
         isAmount ? x + columnWidths[index] - 1.5 : x + 1.5,
@@ -538,13 +691,14 @@ export async function createExpenseListPdf({
         fitText(
           doc,
           entry.label,
-          dateWidth + positionWidth + payerWidth - 3,
+          dateWidth + positionWidth + categoryWidth + payerWidth - 3,
           2
         ),
         margin + 1.5,
         y + 3.8
       )
-      let x = margin + dateWidth + positionWidth + payerWidth
+      let x =
+        margin + dateWidth + positionWidth + categoryWidth + payerWidth
       const amounts = [
         entry.amountCents,
         ...members.map((member) => entry.sharesByMemberId.get(member.id) ?? 0),
@@ -595,6 +749,7 @@ export async function createExpenseListPdf({
     const values = [
       isSubitem ? "" : formatPdfDate(row.date),
       positionLines,
+      row.category,
       row.payerId
         ? (memberNames.get(row.payerId) ?? "Unbekannt")
         : "Aufgeteilt",
@@ -607,7 +762,7 @@ export async function createExpenseListPdf({
       ),
     ]
     values.forEach((value, index) => {
-      const isAmount = index >= 3
+      const isAmount = index >= 4
       const leftOffset = index === 1 && isSubitem ? 5.5 : 1.5
       doc.text(
         typeof value === "string"
@@ -652,14 +807,14 @@ export async function createExpenseListPdf({
     const text =
       index === 0
         ? "Summe"
-        : index === 3
+        : index === 4
           ? formatCents(totalAmount).replace(/\u00A0/g, " ")
-          : index >= 4
-            ? formatCents(totalsByMember[index - 4]).replace(/\u00A0/g, " ")
+          : index >= 5
+            ? formatCents(totalsByMember[index - 5]).replace(/\u00A0/g, " ")
             : ""
     if (text) {
-      doc.text(text, index >= 3 ? x + width - 1.5 : x + 1.5, y + 5.8, {
-        align: index >= 3 ? "right" : "left",
+      doc.text(text, index >= 4 ? x + width - 1.5 : x + 1.5, y + 5.8, {
+        align: index >= 4 ? "right" : "left",
       })
     }
     x += width
@@ -799,9 +954,14 @@ export async function createExpenseListPdf({
     )
   }
 
-  doc.save(
-    `${safeFileName(list.name)}-${
-      sort === "date" ? "nach-datum" : "alphabetisch"
-    }.pdf`
-  )
+  doc.setProperties({
+    title: `${safeFileName(list.name)}-${
+      sort === "date"
+        ? "nach-datum"
+        : sort === "alphabetical"
+          ? "alphabetisch"
+          : "nach-kategorie"
+    }`,
+  })
+  return doc.output("blob")
 }

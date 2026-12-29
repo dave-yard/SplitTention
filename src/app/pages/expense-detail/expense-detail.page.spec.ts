@@ -2,7 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localeDe from '@angular/common/locales/de';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExpenseItem, ExpenseList } from '../../../types/group';
 import { AuthService } from '../../auth/auth.service';
 import { ExpenseDetailPage } from './expense-detail.page';
@@ -27,6 +27,7 @@ describe('ExpenseDetailPage', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
+    vi.clearAllMocks();
     vi.spyOn(ExpenseDetailPage.prototype, 'ngOnInit').mockResolvedValue();
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
       configurable: true,
@@ -56,6 +57,10 @@ describe('ExpenseDetailPage', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('shows a direct settlement without adding it to the expense total', () => {
     page.members.set([
       { id: 'member-1', displayName: 'Alex' } as never,
@@ -76,6 +81,115 @@ describe('ExpenseDetailPage', () => {
     expect(paymentRow?.textContent).toContain('Ausgleich');
     expect(paymentRow?.textContent).toContain('01.01.2026');
     expect(paymentRow?.textContent).toContain('200,00');
+  });
+
+  it('offers all three PDF report variants beside the search field', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const settings = root.querySelector('.report-options summary');
+    expect(settings?.getAttribute('aria-label')).toBe('Listenoptionen und PDF-Berichte');
+    expect(root.querySelector('#item-search')?.parentElement).toContain(settings);
+    expect(root.querySelector('.report-options')?.textContent).toContain('Nach Datum');
+    expect(root.querySelector('.report-options')?.textContent).toContain('Alphabetisch');
+    expect(root.querySelector('.report-options')?.textContent).toContain('Nach Kategorie');
+    expect(root.querySelector('.report-options')?.textContent).toContain('Alle drei PDF-Berichte');
+  });
+
+  it('reserves the preview tab before generating the PDF and opens the resulting blob', async () => {
+    page.group.set({
+      id: 'group-1', name: 'Gruppe', sortNr: 0, memberCount: 1,
+      currentUserIsAdmin: true, archivedAt: null,
+    });
+    const replace = vi.fn();
+    const preview: Window = Object.create(window);
+    Object.defineProperty(preview, 'location', { value: { replace } });
+    Object.defineProperty(preview, 'closed', { value: false });
+    const open = vi.spyOn(window, 'open').mockReturnValue(preview);
+    page.members.set([{
+      id: 'member-1', displayName: 'Alex', userId: null, email: null,
+      role: 'member', membershipStatus: 'active', canCreateItems: false,
+      canEditItems: false, canDeleteItems: false, canEditSplits: false, canCloseLists: false,
+    }]);
+    page.items.set([item({ id: 'expense', isReceipt: false })]);
+    const createObjectURL = vi.fn().mockReturnValue('blob:pdf-preview');
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL }));
+
+    const result = page.printPdf('date');
+    expect(open).toHaveBeenCalledOnce();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    await result;
+
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+    expect(createObjectURL.mock.calls[0][0].type).toBe('application/pdf');
+    expect(replace).toHaveBeenCalledWith('blob:pdf-preview');
+    expect(page.error()).toBe('');
+  });
+
+  it('closes reserved tabs and reports a blocked preview', async () => {
+    page.group.set({
+      id: 'group-1', name: 'Gruppe', sortNr: 0, memberCount: 1,
+      currentUserIsAdmin: true, archivedAt: null,
+    });
+    const close = vi.fn();
+    const preview: Window = Object.create(window);
+    Object.defineProperty(preview, 'close', { value: close });
+    vi.spyOn(window, 'open').mockReturnValueOnce(preview).mockReturnValueOnce(null);
+
+    await page.printAllPdfs();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(page.error()).toContain('Pop-ups');
+    expect(page.printingPdf()).toBe(false);
+  });
+
+  it('opens all three previews in tabs reserved during the click', async () => {
+    page.group.set({
+      id: 'group-1', name: 'Gruppe', sortNr: 0, memberCount: 1,
+      currentUserIsAdmin: true, archivedAt: null,
+    });
+    page.members.set([{
+      id: 'member-1', displayName: 'Alex', userId: null, email: null,
+      role: 'member', membershipStatus: 'active', canCreateItems: false,
+      canEditItems: false, canDeleteItems: false, canEditSplits: false, canCloseLists: false,
+    }]);
+    page.items.set([item({ id: 'expense', isReceipt: false })]);
+    const replacements = [vi.fn(), vi.fn(), vi.fn()];
+    const open = vi.spyOn(window, 'open');
+    for (const replace of replacements) {
+      const preview: Window = Object.create(window);
+      Object.defineProperty(preview, 'location', { value: { replace } });
+      Object.defineProperty(preview, 'closed', { value: false });
+      open.mockReturnValueOnce(preview);
+    }
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce('blob:date')
+      .mockReturnValueOnce('blob:alphabetical')
+      .mockReturnValueOnce('blob:category');
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL }));
+
+    const result = page.printAllPdfs();
+    expect(open).toHaveBeenCalledTimes(3);
+    await result;
+
+    expect(replacements[0]).toHaveBeenCalledWith('blob:date');
+    expect(replacements[1]).toHaveBeenCalledWith('blob:alphabetical');
+    expect(replacements[2]).toHaveBeenCalledWith('blob:category');
+    expect(page.error()).toBe('');
+  });
+
+  it('closes the reserved tab when PDF generation fails', async () => {
+    page.group.set({
+      id: 'group-1', name: 'Gruppe', sortNr: 0, memberCount: 0,
+      currentUserIsAdmin: true, archivedAt: null,
+    });
+    const close = vi.fn();
+    const preview: Window = Object.create(window);
+    Object.defineProperty(preview, 'close', { value: close });
+    vi.spyOn(window, 'open').mockReturnValue(preview);
+
+    await page.printPdf('date');
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(page.error()).toContain('Gruppenmitglieder');
   });
 
   it('shows a red remainder while collapsed and totals only top-level items even when searching', () => {

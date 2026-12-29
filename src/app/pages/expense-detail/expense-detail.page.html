@@ -80,14 +80,58 @@
           }
         </div>
       </div>
-      <label class="sr-only" for="item-search">Positionen suchen</label>
-      <input
-        id="item-search"
-        class="search-input mt-3 mb-[.65rem] w-full"
-        type="search"
-        [(ngModel)]="searchText"
-        placeholder="Positionen suchen ..."
-      />
+      <div class="relative mt-3 mb-[.65rem] flex items-start gap-2">
+        <label class="sr-only" for="item-search">Positionen suchen</label>
+        <input
+          id="item-search"
+          class="search-input min-w-0 flex-1"
+          type="search"
+          [(ngModel)]="searchText"
+          placeholder="Positionen suchen ..."
+        />
+        <details class="report-options relative shrink-0">
+          <summary
+            class="flex min-h-[2.55rem] min-w-[2.55rem] cursor-pointer list-none items-center justify-center rounded-[.7rem] border border-[var(--border)] bg-white text-[var(--accent-strong)] [&::-webkit-details-marker]:hidden"
+            aria-label="Listenoptionen und PDF-Berichte"
+            title="Listenoptionen und PDF-Berichte"
+          >
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06A1.7 1.7 0 0 0 16.44 18H16a1.7 1.7 0 0 0-1.5 1v.1h-2V19a1.7 1.7 0 0 0-1.5-1h-.44a1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 7.6 15v-.44a1.7 1.7 0 0 0-1-1.5h-.1v-2h.1a1.7 1.7 0 0 0 1-1.5v-.44a1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.42-1.42.06.06A1.7 1.7 0 0 0 10.56 6H11a1.7 1.7 0 0 0 1.5-1v-.1h2V5a1.7 1.7 0 0 0 1.5 1h.44a1.7 1.7 0 0 0 1.88-.34l.06-.06 1.42 1.42-.06.06A1.7 1.7 0 0 0 19.4 9v.44a1.7 1.7 0 0 0 1 1.5h.1v2h-.1a1.7 1.7 0 0 0-1 1.5z" />
+            </svg>
+          </summary>
+          <div class="absolute top-[calc(100%+.45rem)] right-0 z-[3] grid w-[17rem] gap-1 rounded-[.8rem] border border-[var(--border)] bg-white p-2 shadow-[0_16px_32px_-18px_rgba(32,36,31,.5)] max-[680px]:w-[15.5rem]">
+            <p class="m-0! px-2 pt-1 pb-1 text-[.75rem] font-bold tracking-[.06em] text-[#62685f] uppercase">PDF-Vorschau</p>
+            <button
+              class="rounded-lg border-0 bg-white px-2 py-2 text-left font-semibold text-[var(--accent-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-wait disabled:opacity-60"
+              type="button"
+              [disabled]="printingPdf() || busy()"
+              (click)="printPdf('date')"
+            >Nach Datum · Kalenderwochen</button>
+            <button
+              class="rounded-lg border-0 bg-white px-2 py-2 text-left font-semibold text-[var(--accent-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-wait disabled:opacity-60"
+              type="button"
+              [disabled]="printingPdf() || busy()"
+              (click)="printPdf('alphabetical')"
+            >Alphabetisch · Namen / Zehnerblöcke</button>
+            <button
+              class="rounded-lg border-0 bg-white px-2 py-2 text-left font-semibold text-[var(--accent-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-wait disabled:opacity-60"
+              type="button"
+              [disabled]="printingPdf() || busy()"
+              (click)="printPdf('category')"
+            >Nach Kategorie · Kategoriesummen</button>
+            <button
+              class="mt-1 rounded-lg border border-[var(--border)] bg-[var(--accent-soft)] px-2 py-2 text-left font-bold text-[var(--accent-strong)] hover:border-[var(--accent)] disabled:cursor-wait disabled:opacity-60"
+              type="button"
+              [disabled]="printingPdf() || busy()"
+              (click)="printAllPdfs()"
+            >Alle drei PDF-Berichte öffnen</button>
+            @if (printingPdf()) {
+              <p class="m-0! px-2 py-1 text-[.8rem] text-[#62685f]" role="status">PDF wird erstellt ...</p>
+            }
+          </div>
+        </details>
+      </div>
     </div>
     <section class="card expense-items rounded-none! border-t-0!">
       @if (items().length === 0) {

@@ -40,6 +40,11 @@ import type { ExpenseSplitRule } from '../../../lib/expenseSplit';
 import { ButtonComponent } from '../../components/button/button';
 import { ExpenseItemDialogComponent, type ExpenseItemEditValues } from '../../components/expense-item-dialog/expense-item-dialog';
 import { SearchHighlightPipe } from '../../components/search-highlight/search-highlight';
+import {
+  createExpenseListPdf,
+  type ExpenseListPdfSort,
+} from '../../print/expenseListPdf';
+import { getExpenseCategoryNames } from '../../../services/categoryService';
 
 @Component({
   selector: 'app-expense-detail',
@@ -66,6 +71,7 @@ export class ExpenseDetailPage implements OnInit {
   readonly error = signal('');
   readonly message = signal('');
   readonly warning = signal('');
+  readonly printingPdf = signal(false);
   readonly deleteMode = signal(false);
   readonly showItemForm = signal(false);
   readonly canCreate = signal(false);
@@ -526,5 +532,68 @@ export class ExpenseDetailPage implements OnInit {
       } finally {
         this.busy.set(false);
       }
+  }
+
+  async printPdf(sort: ExpenseListPdfSort): Promise<void> {
+    await this.printPdfs([sort]);
+  }
+
+  async printAllPdfs(): Promise<void> {
+    await this.printPdfs(['date', 'alphabetical', 'category']);
+  }
+
+  private async printPdfs(sorts: ExpenseListPdfSort[]): Promise<void> {
+    const group = this.group();
+    const list = this.list();
+    if (!group || !list) return;
+
+    this.printingPdf.set(true);
+    this.error.set('');
+    const pendingWindows: Window[] = [];
+    try {
+      if (this.splitRulesError()) {
+        throw new Error(`Der PDF-Bericht ist nicht vollständig: ${this.splitRulesError()}`);
+      }
+      for (const _sort of sorts) {
+        const preview = window.open('', '_blank');
+        if (!preview) {
+          throw new Error('Die PDF-Vorschau wurde blockiert. Bitte Pop-ups für diese Seite erlauben.');
+        }
+        preview.opener = null;
+        pendingWindows.push(preview);
+      }
+      const categoryNamesById = await getExpenseCategoryNames(
+        this.items().map((item) => item.categoryId),
+      );
+      for (const sort of sorts) {
+        const pdf = await createExpenseListPdf({
+          group,
+          list,
+          nodes: buildItemNodes(this.items()),
+          members: this.members(),
+          rules: this.splitRules(),
+          groupDefaultSplitRule: this.groupDefaultSplitRule(),
+          sort,
+          categoryNamesById,
+        });
+        const preview = pendingWindows[0];
+        if (preview.closed) {
+          throw new Error('Der Vorschau-Tab wurde geschlossen, bevor das PDF fertig war.');
+        }
+        const url = URL.createObjectURL(pdf);
+        try {
+          preview.location.replace(url);
+        } catch (error) {
+          URL.revokeObjectURL(url);
+          throw error;
+        }
+        pendingWindows.shift();
+      }
+    } catch (error) {
+      for (const preview of pendingWindows) preview.close();
+      this.error.set(getActionErrorMessage(error));
+    } finally {
+      this.printingPdf.set(false);
+    }
   }
 }

@@ -11,7 +11,8 @@ import type { ExpenseItem, GroupMember } from "@/types/group"
 const pdf = vi.hoisted(() => ({
   text: vi.fn(),
   addPage: vi.fn(),
-  save: vi.fn(),
+  output: vi.fn(() => new Blob(["pdf"], { type: "application/pdf" })),
+  setProperties: vi.fn(),
 }))
 
 vi.mock("jspdf", () => ({
@@ -19,7 +20,8 @@ vi.mock("jspdf", () => ({
     internal = { pageSize: { getWidth: () => 210, getHeight: () => 80 } }
     text = pdf.text
     addPage = pdf.addPage
-    save = pdf.save
+    output = pdf.output
+    setProperties = pdf.setProperties
     setFont() {}
     setFontSize() {}
     setTextColor() {}
@@ -77,6 +79,125 @@ function item(
 const members = [member("anna", "Anna"), member("ben", "Ben")]
 
 describe("buildExpenseListPdfEntries", () => {
+  it.each(["date", "alphabetical", "category"] as const)(
+    "zeigt eine fehlende Kategorie im %s-Bericht als Bindestrich",
+    (sort) => {
+      const rows = buildExpenseListPdfRows({
+        nodes: buildItemNodes([
+          item({ id: "expense", name: "Einkauf", amountCents: 100, item_date: "2026-01-01" }),
+        ]),
+        members,
+        rules: {},
+        groupDefaultSplitRule: { mode: "equal" },
+        sort,
+      })
+      expect(rows[0].category).toBe("-")
+      if (sort === "category") {
+        expect(buildExpenseListPdfEntries(rows, sort)).toContainEqual(
+          expect.objectContaining({ kind: "subtotal", label: "Zwischensumme -", amountCents: 100 })
+        )
+      }
+    }
+  )
+
+  it("gruppiert Bons nach den Kategorien ihrer Unterpositionen ohne die Positionen doppelt zu addieren", () => {
+    const rows = buildExpenseListPdfRows({
+      nodes: buildItemNodes([
+        item({
+          id: "receipt",
+          name: "Supermarkt",
+          amountCents: 1000,
+          item_date: "2026-01-03",
+          isReceipt: true,
+          categoryId: "groceries",
+        }),
+        item({
+          id: "food",
+          name: "Brot",
+          amountCents: 400,
+          item_date: "2026-01-03",
+          parentItemId: "receipt",
+          categoryId: "food",
+        }),
+        item({
+          id: "household",
+          name: "Reiniger",
+          amountCents: 350,
+          item_date: "2026-01-03",
+          parentItemId: "receipt",
+          categoryId: "household",
+        }),
+      ]),
+      members,
+      rules: {
+        food: { mode: "complete", memberId: "anna" },
+        household: { mode: "complete", memberId: "ben" },
+      },
+      groupDefaultSplitRule: { mode: "equal" },
+      categoryNamesById: {
+        groceries: "Lebensmittel",
+        food: "Essen",
+        household: "Haushalt",
+      },
+      sort: "category",
+    })
+
+    expect(rows.map((row) => [row.name, row.category, row.amountCents])).toEqual([
+      ["Supermarkt: Brot", "Essen", 400],
+      ["Supermarkt: Reiniger", "Haushalt", 350],
+      ["Supermarkt", "Lebensmittel", 250],
+    ])
+    const subtotals = buildExpenseListPdfEntries(rows, "category").filter(
+      (entry) => entry.kind === "subtotal"
+    )
+    expect(subtotals.map((entry) => [entry.label, entry.amountCents])).toEqual([
+      ["Zwischensumme Essen", 400],
+      ["Zwischensumme Haushalt", 350],
+      ["Zwischensumme Lebensmittel", 250],
+    ])
+    expect(rows.reduce((sum, row) => sum + row.amountCents, 0)).toBe(1000)
+  })
+
+  it("zeigt Ausgleiche im Kategoriebericht nur als Kategorie ohne Zwischensumme", () => {
+    const rows = buildExpenseListPdfRows({
+      nodes: buildItemNodes([
+        item({
+          id: "expense",
+          name: "Einkauf",
+          amountCents: 600,
+          item_date: "2026-01-01",
+          categoryId: "food",
+        }),
+        item({
+          id: "settlement",
+          name: "Zahlung",
+          amountCents: 200,
+          item_date: "2026-01-02",
+          settlementRecipientId: "ben",
+        }),
+      ]),
+      members,
+      rules: {},
+      groupDefaultSplitRule: { mode: "equal" },
+      categoryNamesById: { food: "Essen" },
+      sort: "category",
+    })
+
+    expect(rows.find((row) => row.id === "settlement")).toMatchObject({
+      category: "Ausgleich",
+      includeInTotals: false,
+    })
+    const entries = buildExpenseListPdfEntries(rows, "category")
+    expect(
+      entries
+        .filter((entry) => entry.kind === "subtotal")
+        .map((entry) => [entry.label, entry.amountCents])
+    ).toEqual([
+      ["Zwischensumme Ausgleich", 0],
+      ["Zwischensumme Essen", 600],
+    ])
+  })
+
   it("zeigt Ausgleichszahlungen im PDF ohne sie zu Zwischensummen zu addieren", () => {
     const rows = buildExpenseListPdfRows({
       nodes: buildItemNodes([
@@ -93,7 +214,7 @@ describe("buildExpenseListPdfEntries", () => {
   })
 
   it("zeichnet Zwischensummen auch bei Seitenumbrüchen und behält die Gesamtsumme bei", async () => {
-    await createExpenseListPdf({
+    const blob = await createExpenseListPdf({
       group: {
         id: "group",
         name: "Gruppe",
@@ -133,7 +254,9 @@ describe("buildExpenseListPdfEntries", () => {
     expect(texts).toContain("Summe")
     expect(texts.filter((text) => text === "10,00 €")).toHaveLength(3)
     expect(pdf.addPage).toHaveBeenCalled()
-    expect(pdf.save).toHaveBeenCalledWith("Liste-alphabetisch.pdf")
+    expect(pdf.setProperties).toHaveBeenCalledWith({ title: "Liste-alphabetisch" })
+    expect(pdf.output).toHaveBeenCalledWith("blob")
+    expect(blob.type).toBe("application/pdf")
   })
 
   it("bildet ISO-Wochensummen über den Jahreswechsel ohne Unterpositionen doppelt zu zählen", () => {

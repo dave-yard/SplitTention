@@ -30,7 +30,11 @@ werden nicht in die nächste wiederkehrende Periode übernommen. Beteiligte
 Mitglieder können erst nach Abschluss der offenen Liste oder Bearbeitung der
 Zahlung entfernt werden. Vor der Nutzung
 müssen die zugehörigen Supabase-Migrationen eingespielt werden. Die neue
-Kategorientabelle und das optionale Kategorienfeld sind zunächst nur vorbereitet.
+Die Kategorientabelle und das optionale Kategorienfeld sind vorbereitet; die
+PDF-Berichte zeigen vorhandene Kategorien bereits an. Über den Einstellungs-Button
+neben der Positionensuche lassen sich Berichte nach Datum, alphabetisch und nach
+Kategorie als PDF-Vorschau in neuen Tabs öffnen. Dafür müssen gegebenenfalls
+Pop-ups für die Seite erlaubt werden.
 Neue und bestehende Positionen verwenden denselben Dialog; für die Verteilung
 stehen gleichmäßige, vollständige, prozentuale und feste Anteile zur Verfügung.
 
