@@ -139,13 +139,13 @@
       } @else {
         <div class="item-stack grid gap-3">
           @for (node of visibleNodes(); track node.item.id) {
-            <div>
+            <div class="border-b border-[#dfe4dc] last:border-b-0 [&>.item-row]:border-b-0">
               <ng-container
                 [ngTemplateOutlet]="itemRow"
                 [ngTemplateOutletContext]="{ $implicit: node.item }"
               />
               @if (node.item.isReceipt && isReceiptComplete(node.item)) {
-                <details class="item-children mt-1 mb-3 [&>.item-row]:ml-4 [&>.child-form]:ml-4" [open]="!!searchText.trim()">
+                <details class="item-children mt-1 mb-1 [&>.item-row]:ml-4 [&>.child-form]:ml-4" [open]="!!searchText.trim()">
                   <summary class="cursor-pointer rounded-[.6rem] bg-[#f0f1ed] px-3 py-[.55rem] text-[.88rem] font-semibold text-[var(--accent-strong)]">
                     Bon · {{ childCount(node.item.id) }}
                     {{ childCount(node.item.id) === 1 ? 'Unterposition' : 'Unterpositionen' }} ·
