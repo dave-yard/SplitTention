@@ -22,7 +22,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run build -- --base-href /SplitFix/
+      - run: npm run build -- --base-href /SplitTention/
       - name: Create runtime configuration and SPA fallback
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -35,13 +35,13 @@ jobs:
             if (!url || !publishableKey) {
               throw new Error("Set SUPABASE_URL as a repository variable and SUPABASE_PUBLISHABLE_KEY as a repository secret or variable.");
             }
-            fs.writeFileSync("dist/SplitFix/browser/supabase-config.json", JSON.stringify({ url, publishableKey }));
-            fs.copyFileSync("dist/SplitFix/browser/index.html", "dist/SplitFix/browser/404.html");
+            fs.writeFileSync("dist/SplitTention/browser/supabase-config.json", JSON.stringify({ url, publishableKey }));
+            fs.copyFileSync("dist/SplitTention/browser/index.html", "dist/SplitTention/browser/404.html");
           '
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist/SplitFix/browser
+          path: dist/SplitTention/browser
 
   deploy:
     needs: build

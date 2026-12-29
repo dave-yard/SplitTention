@@ -12,14 +12,14 @@ Families organizing shared household expenses.
 
 ## Product Purpose
 
-SplitFix helps a group record shared expenses, see who paid, and coordinate reimbursements.
+SplitTention helps a group record shared expenses, see who paid, and coordinate reimbursements.
 
 ## Capabilities and Constraints
 
 - The Angular app must continue using the existing Supabase database, tables, RPCs, storage, and Edge Functions; the migration must not introduce a replacement backend.
 - Group members have different permissions for creating, editing, deleting, and splitting expenses.
 - Receipt processing may involve AI-generated suggestions that users need to review.
-- Preserve the existing SplitFix product name.
+- Preserve the existing SplitTention product name.
 
 ## Brand Commitments
 

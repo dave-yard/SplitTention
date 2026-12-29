@@ -1,4 +1,4 @@
-# SplitFix /Kostenteiler
+# SplitTention /Kostenteiler
 
 Mobile-first React-Anwendung zum Verwalten gemeinsamer Gruppen und Ausgaben.
 Die funktionalen Anforderungen stehen in

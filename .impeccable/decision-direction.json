@@ -1,6 +1,6 @@
 {
-  "title": "Choose SplitFix's visual direction",
-  "question": "The product will keep the SplitFix name and use an independent interpretation of the DVAG reference. Which visual system should carry across the app?",
+  "title": "Choose SplitTention's visual direction",
+  "question": "The product will keep the SplitTention name and use an independent interpretation of the DVAG reference. Which visual system should carry across the app?",
   "options": [
     {
       "id": "assigned",
@@ -10,7 +10,7 @@
       "thesis": "A warm finance folio makes shared household costs feel clear, considered, and easy to act on.",
       "palette": ["#F5F2E8", "#25342E", "#A88B3D", "#E6DFCD"],
       "materials": ["warm ivory", "deep pine ink", "restrained brass accents"],
-      "viewport": "SplitFix wordmark and compact navigation sit above a composed household overview; a clear create-group action leads into a calm, ledger-aligned list of real groups and member counts.",
+      "viewport": "SplitTention wordmark and compact navigation sit above a composed household overview; a clear create-group action leads into a calm, ledger-aligned list of real groups and member counts.",
       "risk": "Too much brass or formal ornament could make a family tool feel like a sales portal.",
       "raised": [
         {
@@ -111,7 +111,7 @@
     "palette": ["#FFFFFF", "#1F2937", "#2563EB"],
     "materials": ["neutral surfaces", "standard cards", "blue primary action"],
     "viewport": "A familiar top navigation, page heading, creation form, and group-card grid.",
-    "risk": "It is easy to understand, but does little to distinguish SplitFix.",
+    "risk": "It is easy to understand, but does little to distinguish SplitTention.",
     "wireframe": {
       "cols": 12,
       "rows": 8,

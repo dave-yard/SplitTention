@@ -19,7 +19,7 @@ describe('GroupOverviewPage sorting', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
     vi.spyOn(GroupOverviewPage.prototype, 'ngOnInit').mockImplementation(() => {});
-    globalThis.__SPLITFIX_SUPABASE_CONFIG__ = { url: 'https://example.invalid', publishableKey: 'test-key' };
+    globalThis.__SPLITTENTION_SUPABASE_CONFIG__ = { url: 'https://example.invalid', publishableKey: 'test-key' };
     fetchMock = vi.fn().mockResolvedValue(new Response('null', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     await TestBed.configureTestingModule({
@@ -38,7 +38,7 @@ describe('GroupOverviewPage sorting', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete globalThis.__SPLITFIX_SUPABASE_CONFIG__;
+    delete globalThis.__SPLITTENTION_SUPABASE_CONFIG__;
   });
 
   it('saves the order when a group is dropped in the grid', async () => {

@@ -24,11 +24,11 @@ describe('AppShell', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    localStorage.removeItem('splitfix-theme');
+    localStorage.removeItem('splittention-theme');
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('opens the SplitFix navigation and closes it with Escape or an outside click', () => {
+  it('opens the SplitTention navigation and closes it with Escape or an outside click', () => {
     const { fixture } = setup();
     const root: HTMLElement = fixture.nativeElement;
     const trigger = root.querySelector<HTMLButtonElement>('.header-nav button')!;
@@ -51,7 +51,7 @@ describe('AppShell', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('opens the profile page from the SplitFix menu', async () => {
+  it('opens the profile page from the SplitTention menu', async () => {
     const { fixture } = setup();
     const root: HTMLElement = fixture.nativeElement;
     root.querySelector<HTMLButtonElement>('.header-nav button')!.click();

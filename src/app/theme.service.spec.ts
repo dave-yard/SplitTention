@@ -3,13 +3,13 @@ import { ThemeService } from './theme.service';
 
 describe('ThemeService', () => {
   beforeEach(() => {
-    localStorage.removeItem('splitfix-theme');
+    localStorage.removeItem('splittention-theme');
     document.documentElement.removeAttribute('data-theme');
     TestBed.resetTestingModule();
   });
 
   afterEach(() => {
-    localStorage.removeItem('splitfix-theme');
+    localStorage.removeItem('splittention-theme');
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -21,15 +21,15 @@ describe('ThemeService', () => {
     service.setTheme('zelda');
     expect(service.theme()).toBe('zelda');
     expect(document.documentElement.dataset['theme']).toBe('zelda');
-    expect(localStorage.getItem('splitfix-theme')).toBe('zelda');
+    expect(localStorage.getItem('splittention-theme')).toBe('zelda');
   });
 
   it('restores a saved theme and ignores unknown saved values', () => {
-    localStorage.setItem('splitfix-theme', 'zelda-gold');
+    localStorage.setItem('splittention-theme', 'zelda-gold');
     expect(TestBed.inject(ThemeService).theme()).toBe('zelda-gold');
 
     TestBed.resetTestingModule();
-    localStorage.setItem('splitfix-theme', 'invalid');
+    localStorage.setItem('splittention-theme', 'invalid');
     expect(TestBed.inject(ThemeService).theme()).toBe('teal');
     expect(document.documentElement.dataset['theme']).toBe('teal');
   });

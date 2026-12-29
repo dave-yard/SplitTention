@@ -15,7 +15,7 @@ describe('ExpenseListsPage create dialog', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
-    globalThis.__SPLITFIX_SUPABASE_CONFIG__ = { url: 'https://example.invalid', publishableKey: 'test-key' };
+    globalThis.__SPLITTENTION_SUPABASE_CONFIG__ = { url: 'https://example.invalid', publishableKey: 'test-key' };
     fetchMock = vi.fn().mockResolvedValue(new Response('"list-1"', {
       status: 200, headers: { 'Content-Type': 'application/json' },
     }));
@@ -51,7 +51,7 @@ describe('ExpenseListsPage create dialog', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete globalThis.__SPLITFIX_SUPABASE_CONFIG__;
+    delete globalThis.__SPLITTENTION_SUPABASE_CONFIG__;
     if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', showModalDescriptor);
     else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, 'close', closeDescriptor);

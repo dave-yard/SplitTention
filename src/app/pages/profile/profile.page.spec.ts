@@ -20,7 +20,7 @@ describe('ProfilePage', () => {
   }
 
   afterEach(() => {
-    localStorage.removeItem('splitfix-theme');
+    localStorage.removeItem('splittention-theme');
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -36,7 +36,7 @@ describe('ProfilePage', () => {
     selector.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(document.documentElement.dataset['theme']).toBe('zelda-gold');
-    expect(localStorage.getItem('splitfix-theme')).toBe('zelda-gold');
+    expect(localStorage.getItem('splittention-theme')).toBe('zelda-gold');
   });
 
   it('saves a trimmed profile name and reports failures', async () => {

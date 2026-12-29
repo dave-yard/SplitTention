@@ -392,7 +392,7 @@ Die konkrete Abfrage und die Typen müssen natürlich zum tatsächlichen Schema 
 - [ ] Bestehende Routen, Nutzerfluss und relevante UI-Verhalten bleiben erhalten.
 - [ ] Projektprüfungen sind ausgeführt. Für dieses Repository: `npm run typecheck`, `npm run lint` und bei Bedarf `npm run build`.
 
-## 10. SplitFix/Kostenteiler-spezifische Architekturregeln
+## 10. SplitTention/Kostenteiler-spezifische Architekturregeln
 
 - **Registrierung:** `AuthScreen` erfasst bei der Registrierung einen verpflichtenden Anzeigenamen. `authService.ts` validiert und speichert ihn bei Supabase Auth als `user_metadata.display_name`, auch wenn bei der Registrierung noch keine Session vorliegt. Die Anmeldung per Magic-Link erstellt keine neuen Konten.
 - **Gruppenübersicht und Administration:** Gruppen- und Mitgliederabfragen laufen über `groupService.ts`, der geteilte Gruppenstatus über `GroupOverviewContext`. Die angezeigte aktuelle Mitgliederzahl wird anhand von `get_group_members` ermittelt; entfernte Datensätze bleiben für Historie und Zuordnungen erhalten, werden aber aus der Zahl ausgeschlossen. Admin-Schreibaktionen werden durch Supabase-RPC-Funktionen autorisiert und in Transaktionen ausgeführt; RLS schützt den lesenden und direkten Datenbankzugriff. Admin-Buttons in der Oberfläche ersetzen niemals die serverseitige Rechteprüfung.

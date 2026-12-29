@@ -147,7 +147,7 @@ describe('authService', () => {
     await sendPasswordRecoveryEmail('person@example.com');
 
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('person@example.com', {
-      redirectTo: 'https://dave-yard.github.io/SplitFix/',
+      redirectTo: 'https://dave-yard.github.io/SplitTention/',
     });
   });
 

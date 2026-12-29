@@ -1,4 +1,4 @@
-# SplitFix / Kostenteiler (Angular)
+# SplitTention / Kostenteiler (Angular)
 
 ## Lokal starten
 
@@ -38,7 +38,7 @@ stehen gleichmäßige, vollständige, prozentuale und feste Anteile zur Verfügu
 
 Der Workflow [deploy-pages.yml](./.github/workflows/deploy-pages.yml) erstellt
 bei einem Push auf `main` die Anwendung und veröffentlicht sie unter
-<https://dave-yard.github.io/SplitFix/>. Der Workflow kann auch unter
+<https://dave-yard.github.io/SplitTention/>. Der Workflow kann auch unter
 **Actions → Deploy to GitHub Pages → Run workflow** manuell gestartet werden.
 
 Einmalige Einrichtung:
@@ -53,7 +53,7 @@ Einmalige Einrichtung:
      kann der Schlüssel unter demselben Namen als Variable hinterlegt werden;
      falls beides existiert, wird das Secret verwendet.
 3. In Supabase unter **Authentication → URL Configuration** die Site URL auf
-   `https://dave-yard.github.io/SplitFix/` setzen und diese Adresse zu den
+   `https://dave-yard.github.io/SplitTention/` setzen und diese Adresse zu den
    Redirect URLs hinzufügen. Die bisherige localhost-Adresse für die lokale
    Entwicklung ebenfalls in den Redirect URLs belassen.
 4. Die Änderungen nach `main` pushen und unter **Actions** das Deployment

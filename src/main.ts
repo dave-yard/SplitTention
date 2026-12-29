@@ -10,7 +10,7 @@ interface SupabaseRuntimeConfig {
 }
 
 declare global {
-  var __SPLITFIX_SUPABASE_CONFIG__:
+  var __SPLITTENTION_SUPABASE_CONFIG__:
     | { url: string; publishableKey: string }
     | undefined;
 }
@@ -37,7 +37,7 @@ async function loadSupabaseConfiguration(): Promise<void> {
       );
     }
 
-    globalThis.__SPLITFIX_SUPABASE_CONFIG__ = {
+    globalThis.__SPLITTENTION_SUPABASE_CONFIG__ = {
       url: config.url,
       publishableKey: config.publishableKey,
     };

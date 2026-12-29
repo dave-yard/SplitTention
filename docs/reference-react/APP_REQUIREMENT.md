@@ -1,4 +1,4 @@
-# SPlitFix / Kostenteiler Applikation – Anwendungs-Regelwerk & Spezifikation
+# SplitTention / Kostenteiler Applikation – Anwendungs-Regelwerk & Spezifikation
 
 **Autor:** David Weber  
 **Rechteinhaber:**  
@@ -89,7 +89,7 @@ Alle in den funktionalen Anforderungen FR-1 bis FR-5 beschriebenen Funktionen ge
 
 ```
 +---------------------------------------------------+
-|  [≡] SplitFix                          ( 👤 ) | <- Header mit Menü & Profil
+|  [≡] SplitTention                          ( 👤 ) | <- Header mit Menü & Profil
 +---------------------------------------------------+
 |                                                   |
 |   Deine Gruppen                                   |

@@ -6,7 +6,7 @@ interface SupabaseRuntimeConfig {
 }
 
 declare global {
-  var __SPLITFIX_SUPABASE_CONFIG__:
+  var __SPLITTENTION_SUPABASE_CONFIG__:
     | { url: string; publishableKey: string }
     | undefined
 }
@@ -14,7 +14,7 @@ declare global {
 let supabaseClient: SupabaseClient | undefined
 
 function getSupabaseConfiguration() {
-  const config = globalThis.__SPLITFIX_SUPABASE_CONFIG__
+  const config = globalThis.__SPLITTENTION_SUPABASE_CONFIG__
   return {
     url: config?.url?.trim() ?? "",
     publishableKey: config?.publishableKey?.trim() ?? "",
