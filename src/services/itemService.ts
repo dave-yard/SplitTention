@@ -42,6 +42,7 @@ export interface ExpenseItemInput {
   amountCents: number
   paidByMemberId: string | null
   settlementRecipientId?: string | null
+  categoryIds?: string[]
   wasSettlement?: boolean
   splitRule?: ExpenseSplitRule | null
   isReceipt?: boolean
@@ -729,7 +730,7 @@ export async function getExpenseItems(listId: string): Promise<ExpenseItem[]> {
   const { data, error } = await getSupabaseClient()
     .from("expense_items")
     .select(
-      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, category_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
+      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at, expense_item_categories(category_id)"
     )
     .eq("list_id", listId)
 
@@ -743,7 +744,7 @@ export async function getExpenseItems(listId: string): Promise<ExpenseItem[]> {
     )
   }
 
-  const items = data.map((row) => {
+  const items: ExpenseItem[] = data.map((row) => {
     const databaseRow = row as ExpenseItemDatabaseRow
     const isReceipt = databaseRow.is_receipt === true
     const processingStatus = readProcessingStatus(
@@ -765,7 +766,12 @@ export async function getExpenseItems(listId: string): Promise<ExpenseItem[]> {
       amountCents: readInteger(row, "amount_cents"),
       paidByMemberId,
       settlementRecipientId: row.settlement_recipient_id === null ? null : readString(row, "settlement_recipient_id"),
-      categoryId: row.category_id === null ? null : readString(row, "category_id"),
+      categoryIds: Array.isArray(row.expense_item_categories)
+        ? row.expense_item_categories
+            .filter(isRecord)
+            .map((assignment) => assignment.category_id)
+            .filter((id): id is string => typeof id === "string")
+        : [],
       isPayerAllocation: databaseRow.is_payer_allocation === true,
       isReceipt,
       processingStatus,
@@ -910,6 +916,9 @@ export async function createExpenseItem(
     })
     if (error) throw error
     if (typeof data !== "string") throw new Error("Die Position wurde erstellt, aber ihre ID fehlt.")
+    if (input.categoryIds !== undefined) {
+      await setItemCategoryIds(data, input.categoryIds)
+    }
     return data
   }
 
@@ -924,6 +933,9 @@ export async function createExpenseItem(
     })
     if (error) throw error
     if (typeof data !== "string") throw new Error("Die Position wurde erstellt, aber ihre ID fehlt.")
+    if (input.categoryIds !== undefined) {
+      await setItemCategoryIds(data, input.categoryIds)
+    }
     return data
   }
 
@@ -949,6 +961,9 @@ export async function createExpenseItem(
   }
   if (input.item_date) {
     await setExpenseItemDate(data, input.item_date)
+  }
+  if (input.categoryIds !== undefined) {
+    await setItemCategoryIds(data, input.categoryIds)
   }
 
   return data
@@ -982,6 +997,9 @@ export async function updateExpenseItem(
       p_comment: input.comment ?? "",
     })
     if (error) throw error
+    if (input.categoryIds !== undefined) {
+      await setItemCategoryIds(itemId, input.categoryIds)
+    }
     return
   }
 
@@ -1008,6 +1026,20 @@ export async function updateExpenseItem(
   if (input.item_date) {
     await setExpenseItemDate(itemId, input.item_date)
   }
+  if (input.categoryIds !== undefined) {
+    await setItemCategoryIds(itemId, input.categoryIds)
+  }
+}
+
+async function setItemCategoryIds(
+  itemId: string,
+  categoryIds: string[]
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc(
+    "set_expense_item_categories",
+    { p_item_id: itemId, p_category_ids: categoryIds }
+  )
+  if (error) throw error
 }
 
 export async function splitExpenseItem(itemId: string): Promise<void> {

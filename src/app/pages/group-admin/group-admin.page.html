@@ -37,6 +37,65 @@
   </section>
 
   <section class="card admin-section mb-4">
+    <div class="category-settings__heading">
+      <div>
+        <h2>Kategorien</h2>
+        <p class="muted">
+          Sind alle Kategorien ausgewählt, besteht keine Einschränkung für diese Gruppe.
+        </p>
+      </div>
+      <app-button variant="primary" [disabled]="busy()"
+        (activated)="saveCategories()">Auswahl speichern</app-button>
+    </div>
+    @if (categories().length) {
+      <div class="category-settings">
+        @for (category of categories(); track category.id) {
+          <article class="category-settings__category">
+            <label class="category-settings__availability">
+              <input type="checkbox" [checked]="isCategoryAvailable(category.id)"
+                (change)="toggleCategory(category.id, $any($event.target).checked)" />
+              <span>{{ category.name }}</span>
+            </label>
+            @if (isCategoryAvailable(category.id)) {
+              <div class="category-settings__terms">
+                <p class="muted">Automatische Begriffe</p>
+                <div class="category-term-list">
+                  @for (term of termsForCategory(category.id); track term.id) {
+                    <span class="category-term">
+                      {{ term.term }}
+                      <button type="button" [disabled]="busy()"
+                        [attr.aria-label]="'Begriff entfernen: ' + term.term"
+                        (click)="removeCategoryTerm(term)">×</button>
+                    </span>
+                  } @empty {
+                    <span class="muted">Noch keine Begriffe</span>
+                  }
+                </div>
+                <div class="category-term-form">
+                  <label class="sr-only" [for]="'category-term-' + category.id">
+                    Automatischer Begriff für {{ category.name }}
+                  </label>
+                  <input [id]="'category-term-' + category.id"
+                    [(ngModel)]="categoryTermDrafts[category.id]"
+                    maxlength="120" placeholder="z. B. Lidl"
+                    (keydown.enter)="$event.preventDefault(); addCategoryTerm(category.id)" />
+                  <app-button [disabled]="busy() || !categoryTermDrafts[category.id]?.trim()"
+                    (activated)="addCategoryTerm(category.id)">Hinzufügen</app-button>
+                </div>
+                <small class="muted">Jeder Begriff wird einzeln hinzugefügt, nicht komma-getrennt.</small>
+              </div>
+            } @else {
+              <p class="muted">Diese Kategorie ist für die Gruppe deaktiviert.</p>
+            }
+          </article>
+        }
+      </div>
+    } @else {
+      <p class="muted">Es sind noch keine globalen Kategorien vorhanden.</p>
+    }
+  </section>
+
+  <section class="card admin-section mb-4">
     <h2>Person aus Kontakten hinzufügen</h2>
     <p class="muted">Neue Personen werden zuerst privat in deinen Kontakten gespeichert. Es wird keine Einladung versendet.</p>
     <form class="contact-form mb-5 grid grid-cols-[1fr_1fr_auto] items-end gap-3 max-[680px]:grid-cols-1 [&_input]:w-full" (ngSubmit)="addMember()" #memberForm="ngForm">

@@ -44,7 +44,11 @@ import {
   createExpenseListPdf,
   type ExpenseListPdfSort,
 } from '../../print/expenseListPdf';
-import { getExpenseCategoryNames } from '../../../services/categoryService';
+import {
+  getExpenseCategoryNames,
+  getGroupCategorySettings,
+  type ExpenseCategory,
+} from '../../../services/categoryService';
 
 @Component({
   selector: 'app-expense-detail',
@@ -62,6 +66,7 @@ export class ExpenseDetailPage implements OnInit {
   readonly group = signal<Group | null>(null);
   readonly list = signal<ExpenseList | null>(null);
   readonly members = signal<GroupMember[]>([]);
+  readonly categories = signal<ExpenseCategory[]>([]);
   readonly items = signal<ExpenseItem[]>([]);
   readonly payments = signal<ExpenseListPayment[]>([]);
   readonly transferTargets = signal<ExpenseList[]>([]);
@@ -119,7 +124,6 @@ export class ExpenseDetailPage implements OnInit {
   }
 
   assignmentLabel(item: ExpenseItem): string | null {
-    if (!item.parentItemId) return null;
     return describeItemAssignment(
       item,
       this.splitRules()[item.id],
@@ -159,11 +163,12 @@ export class ExpenseDetailPage implements OnInit {
       );
       if (!group || !list) return;
 
-      const [members, items, payments, groupDefaultSplitRule] = await Promise.all([
+      const [members, items, payments, groupDefaultSplitRule, categorySettings] = await Promise.all([
         getGroupMembers(group.id),
         getExpenseItems(list.id),
         getExpenseListPayments(list.id),
         getGroupSplitDefault(group.id),
+        getGroupCategorySettings(group.id),
       ]);
       const transferPairs = await getExpenseItemTransferPairs(items.map((item) => item.id));
       try {
@@ -177,6 +182,11 @@ export class ExpenseDetailPage implements OnInit {
       this.items.set(items);
       this.payments.set(payments);
       this.groupDefaultSplitRule.set(groupDefaultSplitRule);
+      this.categories.set(
+        categorySettings.categories.filter((category) =>
+          categorySettings.availableCategoryIds.includes(category.id)
+        )
+      );
       this.transferLockedIds.set(new Set(transferPairs.flatMap((pair) => [
         pair.sourceItemId, pair.offsetItemId, pair.targetItemId,
       ])));
@@ -250,6 +260,7 @@ export class ExpenseDetailPage implements OnInit {
         splitRule: !values.isSettlement && this.canEditSplits() ? this.editSplitRule : null,
         comment: values.comment,
         item_date: values.itemDate,
+        categoryIds: values.categoryIds,
       });
       this.showItemForm.set(false);
       this.newItem = null;
@@ -413,6 +424,7 @@ export class ExpenseDetailPage implements OnInit {
           comment: values.comment,
           item_date: values.itemDate,
           syncChildrenPaidBy: false,
+          categoryIds: values.categoryIds,
         });
         this.editingItemId.set(null);
         await this.load();
@@ -563,7 +575,7 @@ export class ExpenseDetailPage implements OnInit {
         pendingWindows.push(preview);
       }
       const categoryNamesById = await getExpenseCategoryNames(
-        this.items().map((item) => item.categoryId),
+        this.items().flatMap((item) => item.categoryIds ?? []),
       );
       for (const sort of sorts) {
         const pdf = await createExpenseListPdf({
@@ -595,5 +607,10 @@ export class ExpenseDetailPage implements OnInit {
     } finally {
       this.printingPdf.set(false);
     }
+  }
+
+  itemCategories(item: ExpenseItem): ExpenseCategory[] {
+    const selected = new Set(item.categoryIds ?? []);
+    return this.categories().filter((category) => selected.has(category.id));
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
@@ -37,6 +37,8 @@ import {
     ButtonComponent,
   ],
   templateUrl: './expense-lists.page.html',
+  styleUrl: '../../components/expense-item-dialog/dialog-shared.css',
+  encapsulation: ViewEncapsulation.None,
 })
 export class ExpenseListsPage implements OnInit {
   private readonly route = inject(ActivatedRoute);

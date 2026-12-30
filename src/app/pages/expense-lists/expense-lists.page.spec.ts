@@ -69,6 +69,11 @@ describe('ExpenseListsPage create dialog', () => {
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
   });
 
+  it('loads the shared dialog styles on the list page', () => {
+    expect(getComputedStyle(dialog).position).toBe('fixed');
+    expect(getComputedStyle(dialog.querySelector('.expense-dialog__header')!).display).toBe('flex');
+  });
+
   it('creates a recurring list and closes the dialog on success', async () => {
     page.openCreateDialog(dialog);
     page.listName = '  Einkäufe  ';

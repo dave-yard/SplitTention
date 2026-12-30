@@ -111,8 +111,19 @@ export function buildExpenseListPdfRows({
   categoryNamesById = {},
 }: BuildExpenseListPdfRowsOptions): ExpenseListPdfRow[] {
   const memberIds = members.map((member) => member.id)
-  const categoryName = (categoryId: string | null | undefined) =>
-    categoryId ? (categoryNamesById[categoryId] ?? "-") : "-"
+  const categoryName = (item: ExpenseItem, inheritedFrom?: ExpenseItem) => {
+    const categoryIds = item.categoryIds ?? (
+      item.categoryId ? [item.categoryId] : []
+    )
+    const inheritedCategoryIds = inheritedFrom?.categoryIds ?? (
+      inheritedFrom?.categoryId ? [inheritedFrom.categoryId] : []
+    )
+    const names = categoryIds
+      .concat(categoryIds.length === 0 ? inheritedCategoryIds : [])
+      .map((categoryId) => categoryNamesById[categoryId] ?? "-")
+      .filter((name, index, all) => all.indexOf(name) === index)
+    return names.length > 0 ? names.join(", ") : "-"
+  }
 
   if (sort === "category") {
     const categoryRows: ExpenseListPdfRow[] = []
@@ -169,7 +180,7 @@ export function buildExpenseListPdfRows({
           item,
           item.amountCents,
           item.name,
-          categoryName(item.categoryId),
+          categoryName(item),
           rules?.[item.id] ?? groupDefaultSplitRule,
         )
         continue
@@ -184,7 +195,7 @@ export function buildExpenseListPdfRows({
           item,
           remainderCents,
           item.name,
-          categoryName(item.categoryId),
+          categoryName(item),
           rules?.[item.id] ?? groupDefaultSplitRule,
         )
       }
@@ -195,7 +206,7 @@ export function buildExpenseListPdfRows({
           `${item.name}: ${child.name}`,
           child.isPayerAllocation
             ? "Ausgleich"
-            : categoryName(child.categoryId ?? item.categoryId),
+            : categoryName(child, item),
           rules?.[child.id] ?? groupDefaultSplitRule,
           !child.isPayerAllocation,
         )
@@ -246,7 +257,7 @@ export function buildExpenseListPdfRows({
             payerId: child.paidByMemberId,
             category: child.isPayerAllocation
               ? "Ausgleich"
-              : categoryName(child.categoryId ?? item.categoryId),
+              : categoryName(child, item),
             amountCents: child.amountCents,
             sharesByMemberId: new Map(
               memberIds.map((memberId) => [memberId, 0])
@@ -255,7 +266,7 @@ export function buildExpenseListPdfRows({
             })
           continue
         }
-        receiptCategories.add(categoryName(child.categoryId ?? item.categoryId))
+        receiptCategories.add(categoryName(child, item))
         addItemShares(
           sharesByMemberId,
           child.amountCents,
@@ -285,7 +296,7 @@ export function buildExpenseListPdfRows({
             name: child.name,
             date: child.item_date,
             payerId: child.paidByMemberId,
-            category: categoryName(child.categoryId ?? item.categoryId),
+            category: categoryName(child, item),
             amountCents: child.amountCents,
             sharesByMemberId: childShares,
             includeInTotals: false,
@@ -293,7 +304,7 @@ export function buildExpenseListPdfRows({
         }
       }
       if (remainderCents > 0) {
-        receiptCategories.add(categoryName(item.categoryId))
+        receiptCategories.add(categoryName(item))
       }
     } else if (!item.settlementRecipientId) {
       addItemShares(
@@ -317,11 +328,12 @@ export function buildExpenseListPdfRows({
       category: item.settlementRecipientId
         ? "Ausgleich"
         : item.isReceipt
-          ? receiptCategories.size > 1
-            ? "Mehrere Kategorien"
-            : receiptCategories.values().next().value ??
-              categoryName(item.categoryId)
-          : categoryName(item.categoryId),
+          ? receiptCategories.size > 0
+            ? [...receiptCategories].sort((a, b) =>
+                a.localeCompare(b, "de", { sensitivity: "base" })
+              ).join(", ")
+            : categoryName(item)
+          : categoryName(item),
       amountCents: item.amountCents,
       sharesByMemberId,
       includeInTotals: !item.settlementRecipientId,

@@ -39,6 +39,12 @@ describe('DateTimePickerComponent', () => {
     expect(fixture.nativeElement.querySelector('.date-time-picker').hasAttribute('open')).toBe(false);
   });
 
+  it('loads the calendar styles with the component', () => {
+    const picker = fixture.nativeElement.querySelector('.date-time-picker');
+    expect(getComputedStyle(picker).position).toBe('fixed');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.date-time-trigger')).display).toBe('flex');
+  });
+
   it('rejects invalid manually entered time without changing the value', () => {
     const emitted = vi.fn();
     component.valueChange.subscribe(emitted);

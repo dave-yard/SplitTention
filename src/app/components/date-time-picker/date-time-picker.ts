@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 type ClockMode = 'hour' | 'minute';
@@ -7,6 +7,8 @@ type ClockMode = 'hour' | 'minute';
   selector: 'app-date-time-picker',
   imports: [FormsModule],
   templateUrl: './date-time-picker.html',
+  styleUrl: './date-time-picker.css',
+  encapsulation: ViewEncapsulation.None,
 })
 export class DateTimePickerComponent {
   @Input() id = 'date-time';

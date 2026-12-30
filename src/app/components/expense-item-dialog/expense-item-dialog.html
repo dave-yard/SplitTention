@@ -121,6 +121,21 @@
           }
         </section>
         }
+        @if (!isSettlement && categories.length) {
+          <fieldset class="expense-dialog__categories">
+            <legend>Kategorien</legend>
+            <div class="category-token-picker">
+              @for (category of categories; track category.id) {
+                <label class="category-token">
+                  <input type="checkbox" [name]="'category-' + category.id"
+                    [checked]="categoryIds.includes(category.id)"
+                    (change)="toggleCategory(category.id, $any($event.target).checked)" />
+                  <span>{{ category.name }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
         @if (!item.parentItemId) {
           <label class="expense-dialog__member-option" for="dialog-is-settlement">
             <input id="dialog-is-settlement" name="isSettlement" type="checkbox"

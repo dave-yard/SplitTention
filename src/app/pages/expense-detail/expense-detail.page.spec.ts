@@ -348,6 +348,25 @@ describe('ExpenseDetailPage', () => {
     expect(rows[2].querySelector('.item-assignment')?.textContent).toBe('55%');
   });
 
+  it('shows complete assignments on receipt headers and single items as on sub-items', () => {
+    page.members.set([
+      { id: 'member-1', displayName: 'Alex' } as never,
+      { id: 'member-2', displayName: 'Anna' } as never,
+    ]);
+    page.splitRules.set({
+      receipt: { mode: 'complete', memberId: 'member-2' },
+      child: { mode: 'complete', memberId: 'member-2' },
+      single: { mode: 'complete', memberId: 'member-1' },
+    });
+    fixture.detectChanges();
+
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('.item-row')) as HTMLElement[];
+    expect(rows.map((row) => row.querySelector('.item-assignment')?.textContent)).toEqual([
+      'Anna', 'Anna', 'Alex',
+    ]);
+    expect(fixture.nativeElement.querySelector('.settlement-details summary')?.textContent).toContain('10,00');
+  });
+
   it('only shows delete controls when enabled and permitted', () => {
     const root: HTMLElement = fixture.nativeElement;
     const toggle = root.querySelector<HTMLButtonElement>('button[aria-label="Löschmodus umschalten"]')!;

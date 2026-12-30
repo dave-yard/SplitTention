@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { ExpenseItem, ExpenseList, GroupMember } from '../../../types/group';
 import {
@@ -8,6 +8,7 @@ import {
 import { parseSignedAmountToCents } from '../../../lib/money';
 import { ButtonComponent } from '../button/button';
 import { DateTimePickerComponent } from '../date-time-picker/date-time-picker';
+import type { ExpenseCategory } from '../../../services/categoryService';
 
 export interface ExpenseItemEditValues {
   name: string;
@@ -18,17 +19,21 @@ export interface ExpenseItemEditValues {
   isSettlement: boolean;
   settlementRecipientId: string;
   itemDate: string;
+  categoryIds: string[];
 }
 
 @Component({
   selector: 'app-expense-item-dialog',
   imports: [FormsModule, ButtonComponent, DateTimePickerComponent],
   templateUrl: './expense-item-dialog.html',
+  styleUrls: ['./dialog-shared.css', './expense-item-dialog.css'],
+  encapsulation: ViewEncapsulation.None,
 })
 export class ExpenseItemDialogComponent implements OnInit, AfterViewInit {
   @Input({ required: true }) item!: ExpenseItem;
   @Input() creating = false;
   @Input() members: GroupMember[] = [];
+  @Input() categories: ExpenseCategory[] = [];
   @Input() transferTargets: ExpenseList[] = [];
   @Input() hasChildren = false;
   @Input() canTransfer = false;
@@ -59,6 +64,7 @@ export class ExpenseItemDialogComponent implements OnInit, AfterViewInit {
   private lastFixedMemberId = '';
   showTransfer = false;
   targetListId = '';
+  categoryIds: string[] = [];
 
   ngOnInit(): void {
     this.name = this.item.name;
@@ -71,6 +77,8 @@ export class ExpenseItemDialogComponent implements OnInit, AfterViewInit {
     this.isSettlement = !!this.item.settlementRecipientId;
     this.settlementRecipientId = this.item.settlementRecipientId ?? '';
     this.itemDate = this.item.item_date;
+    const availableIds = new Set(this.categories.map((category) => category.id));
+    this.categoryIds = (this.item.categoryIds ?? []).filter((id) => availableIds.has(id));
     this.completeMemberId = this.splitRule.mode === 'complete'
       ? this.splitRule.memberId
       : '';
@@ -111,6 +119,7 @@ export class ExpenseItemDialogComponent implements OnInit, AfterViewInit {
       isSettlement: this.isSettlement,
       settlementRecipientId: this.settlementRecipientId,
       itemDate: this.itemDate,
+      categoryIds: this.isSettlement ? [] : [...this.categoryIds],
     });
   }
 
@@ -134,6 +143,13 @@ export class ExpenseItemDialogComponent implements OnInit, AfterViewInit {
 
   get activeMembers(): GroupMember[] {
     return this.members.filter((member) => member.membershipStatus !== 'removed');
+  }
+
+  toggleCategory(categoryId: string, checked: boolean): void {
+    const selected = new Set(this.categoryIds);
+    if (checked) selected.add(categoryId);
+    else selected.delete(categoryId);
+    this.categoryIds = [...selected];
   }
 
   setFixedDraft(memberId: string, value: string): void {

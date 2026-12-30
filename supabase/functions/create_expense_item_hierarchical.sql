@@ -8,6 +8,7 @@ DECLARE
   new_item_id uuid;
   target_group_id uuid;
   effective_payer_id uuid;
+  parent_split_rule jsonb;
 BEGIN
   IF p_paid_by_member_id IS NULL
      AND (NOT coalesce(p_is_receipt, false) OR p_parent_item_id IS NOT NULL) THEN
@@ -37,6 +38,12 @@ BEGIN
     END IF;
   END IF;
 
+  IF p_parent_item_id IS NOT NULL THEN
+    PERFORM 1 FROM public.expense_items
+    WHERE id = p_parent_item_id AND list_id = p_list_id
+    FOR UPDATE;
+  END IF;
+
   new_item_id := public.create_expense_item_with_split(
     p_list_id, p_name, p_amount_cents, effective_payer_id, p_split_rule, p_item_date
   );
@@ -44,6 +51,21 @@ BEGIN
   PERFORM public.apply_item_hierarchy(
     new_item_id, p_list_id, p_is_receipt, p_parent_item_id
   );
+
+  IF p_parent_item_id IS NOT NULL AND p_split_rule IS NULL THEN
+    SELECT split_rule INTO parent_split_rule
+    FROM public.item_split
+    WHERE item_id = p_parent_item_id AND split_rule ->> 'mode' = 'complete';
+
+    IF parent_split_rule IS NOT NULL THEN
+      SELECT group_id INTO target_group_id
+      FROM public.expense_lists WHERE id = p_list_id;
+      PERFORM public.validate_split_rule(target_group_id, parent_split_rule, p_amount_cents);
+      UPDATE public.item_split
+      SET split_rule = parent_split_rule, updated_at = pg_catalog.now()
+      WHERE item_id = new_item_id;
+    END IF;
+  END IF;
 
   PERFORM public.reconcile_receipt_payer_allocations(
     coalesce(p_parent_item_id, new_item_id)

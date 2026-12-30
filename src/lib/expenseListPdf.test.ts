@@ -158,6 +158,33 @@ describe("buildExpenseListPdfEntries", () => {
     expect(rows.reduce((sum, row) => sum + row.amountCents, 0)).toBe(1000)
   })
 
+  it("zeigt mehrere Kategorien kommagetrennt an und summiert jede Position nur einmal", () => {
+    const rows = buildExpenseListPdfRows({
+      nodes: buildItemNodes([
+        item({
+          id: "multi",
+          name: "Gemischt",
+          amountCents: 900,
+          item_date: "2026-01-03",
+          categoryIds: ["food", "household"],
+        }),
+      ]),
+      members,
+      rules: {},
+      groupDefaultSplitRule: { mode: "equal" },
+      categoryNamesById: { food: "Essen", household: "Haushalt" },
+      sort: "category",
+    })
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0].category).toBe("Essen, Haushalt")
+    expect(
+      buildExpenseListPdfEntries(rows, "category")
+        .filter((entry) => entry.kind === "subtotal")
+        .map((entry) => [entry.label, entry.amountCents])
+    ).toEqual([["Zwischensumme Essen, Haushalt", 900]])
+  })
+
   it("zeigt Ausgleiche im Kategoriebericht nur als Kategorie ohne Zwischensumme", () => {
     const rows = buildExpenseListPdfRows({
       nodes: buildItemNodes([

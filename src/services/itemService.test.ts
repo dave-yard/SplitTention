@@ -253,6 +253,7 @@ describe("itemService", () => {
         paid_by_member_id: "member-1",
         settlement_recipient_id: "member-2",
         category_id: "category-1",
+        expense_item_categories: [{ category_id: "category-1" }],
         comment: "Zum Nachfragen",
         item_date: "2026-10-26T10:00:00.000Z",
         created_at: "2026-10-26T10:00:00.000Z",
@@ -264,7 +265,7 @@ describe("itemService", () => {
 
     expect(from).toHaveBeenCalledWith("expense_items")
     expect(query.select).toHaveBeenCalledWith(
-      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, category_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at"
+      "id, list_id, name, amount_cents, paid_by_member_id, settlement_recipient_id, is_payer_allocation, is_receipt, processing_status, parent_item_id, comment, item_date, created_at, updated_at, receipt_retry_started_at, expense_item_categories(category_id)"
     )
     expect(query.eq).toHaveBeenCalledWith("list_id", "list-1")
     expect(items).toEqual([
@@ -275,7 +276,7 @@ describe("itemService", () => {
         amountCents: 500,
         paidByMemberId: "member-1",
         settlementRecipientId: "member-2",
-        categoryId: "category-1",
+        categoryIds: ["category-1"],
         isPayerAllocation: false,
         isReceipt: false,
         processingStatus: "completed",

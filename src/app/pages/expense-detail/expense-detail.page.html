@@ -252,6 +252,9 @@
               @if (item.settlementRecipientId) {
                 <span class="badge neutral">Ausgleichszahlung an {{ payerName(item.settlementRecipientId) }}</span>
               }
+              @for (category of itemCategories(item); track category.id) {
+                <span class="badge category-badge">{{ category.name }}</span>
+              }
               <p class="muted">
                 {{ payerName(item.paidByMemberId) }} ·
                 {{ item.item_date | date: 'mediumDate' : '' : 'de-DE' }}
@@ -345,6 +348,7 @@
         [item]="draftItem"
         [creating]="true"
         [members]="members()"
+        [categories]="categories()"
         [canEditSplits]="canEditSplits()"
         [splitRule]="editSplitRule"
         [groupDefaultSplitRule]="groupDefaultSplitRule()"
@@ -359,6 +363,7 @@
       <app-expense-item-dialog
         [item]="editedItem"
         [members]="members()"
+        [categories]="categories()"
         [transferTargets]="transferTargets()"
         [hasChildren]="hasChildren(editedItem)"
         [canTransfer]="canTransferItem(editedItem)"

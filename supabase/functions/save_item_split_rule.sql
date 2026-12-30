@@ -2,6 +2,7 @@ CREATE OR REPLACE FUNCTION public.save_item_split_rule(p_item_id uuid, p_split_r
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO ''
 AS $function$
 declare
   target_group_id uuid;
@@ -11,7 +12,8 @@ begin
   into target_group_id, target_amount_cents
   from public.expense_items ei
   join public.expense_lists el on el.id = ei.list_id
-  where ei.id = p_item_id;
+  where ei.id = p_item_id
+  for update of ei;
 
   if target_group_id is null then
     raise exception 'The item does not exist.';
@@ -37,5 +39,19 @@ begin
   on conflict (item_id) do update
   set split_rule = excluded.split_rule,
       updated_at = excluded.updated_at;
+
+  if p_split_rule ->> 'mode' = 'complete' then
+    insert into public.item_split (item_id, split_rule, updated_at)
+    select child.id, p_split_rule, now()
+    from public.expense_items parent
+    join public.expense_items child on child.parent_item_id = parent.id
+    where parent.id = p_item_id
+      and parent.parent_item_id is null
+      and parent.is_receipt
+      and not child.is_payer_allocation
+    on conflict (item_id) do update
+    set split_rule = excluded.split_rule,
+        updated_at = excluded.updated_at;
+  end if;
 end;
 $function$;

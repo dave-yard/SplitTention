@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent } from '../button/button';
 import type {
@@ -19,6 +19,8 @@ export interface ExpenseListConversion {
   selector: 'app-expense-list-card',
   imports: [DatePipe, FormsModule, ButtonComponent],
   templateUrl: './expense-list-card.html',
+  styleUrl: './expense-list-card.css',
+  encapsulation: ViewEncapsulation.None,
 })
 export class ExpenseListCardComponent {
   @Input({ required: true }) list!: ExpenseList;

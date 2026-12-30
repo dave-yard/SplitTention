@@ -48,6 +48,12 @@ describe('ExpenseItemDialogComponent', () => {
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ name: 'Markt' }));
   });
 
+  it('loads shared dialog and distribution styles with the component', () => {
+    fixture.detectChanges();
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.expense-dialog')).position).toBe('fixed');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.expense-dialog__distribution')).display).toBe('grid');
+  });
+
   it('turns a settlement back into an expense without losing the form', async () => {
     fixture.componentRef.setInput('item', { ...item, settlementRecipientId: 'member-2' });
     fixture.componentRef.setInput('members', [
@@ -230,5 +236,26 @@ describe('ExpenseItemDialogComponent', () => {
     component.submitEdit();
     expect(changed).not.toHaveBeenCalled();
     expect(saved).toHaveBeenCalledOnce();
+  });
+
+  it('selects multiple categories and emits their IDs', () => {
+    fixture.componentRef.setInput('categories', [
+      { id: 'food', name: 'Lebensmittel' },
+      { id: 'household', name: 'Haushalt' },
+    ]);
+    fixture.componentRef.setInput('item', { ...item, categoryIds: ['food'] });
+    const saved = vi.fn();
+    component.save.subscribe(saved);
+    fixture.detectChanges();
+    const checkboxes = fixture.nativeElement.querySelectorAll(
+      '.category-token input'
+    ) as NodeListOf<HTMLInputElement>;
+    expect(checkboxes[0].checked).toBe(true);
+    checkboxes[1].click();
+    component.amount = '12,50';
+    component.submitEdit();
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({
+      categoryIds: ['food', 'household'],
+    }));
   });
 });

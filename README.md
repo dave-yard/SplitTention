@@ -37,6 +37,10 @@ Kategorie als PDF-Vorschau in neuen Tabs öffnen. Dafür müssen gegebenenfalls
 Pop-ups für die Seite erlaubt werden.
 Neue und bestehende Positionen verwenden denselben Dialog; für die Verteilung
 stehen gleichmäßige, vollständige, prozentuale und feste Anteile zur Verfügung.
+Wird ein Bon vollständig einer Person zugeordnet, übernimmt dies alle vorhandenen
+Unterpositionen. Neue Unterpositionen übernehmen die Zuordnung ebenfalls;
+anschließend können sie individuell geändert werden. Dafür muss die zugehörige
+Supabase-Migration eingespielt werden.
 
 ## GitHub Pages
 

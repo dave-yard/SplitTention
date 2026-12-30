@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Group, GroupMember, PersonalContact } from '../../../types/group';
@@ -17,11 +17,21 @@ import {
 import { getActionErrorMessage } from '../../../lib/errorMessage';
 import { GroupMemberCardComponent } from '../../components/group-member-card/group-member-card';
 import { ButtonComponent } from '../../components/button/button';
+import {
+  addGroupCategoryAssignmentTerm,
+  deleteGroupCategoryAssignmentTerm,
+  getGroupCategorySettings,
+  setGroupCategoryIds,
+  type ExpenseCategory,
+  type ExpenseCategoryAssignmentTerm,
+} from '../../../services/categoryService';
 
 @Component({
   selector: 'app-group-admin',
   imports: [FormsModule, RouterLink, GroupMemberCardComponent, ButtonComponent],
   templateUrl: './group-admin.page.html',
+  styleUrl: './group-admin.page.css',
+  encapsulation: ViewEncapsulation.None,
 })
 export class GroupAdminPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -30,6 +40,10 @@ export class GroupAdminPage implements OnInit {
   readonly group = signal<Group | null>(null);
   readonly members = signal<GroupMember[]>([]);
   readonly contacts = signal<PersonalContact[]>([]);
+  readonly categories = signal<ExpenseCategory[]>([]);
+  readonly categoryTerms = signal<ExpenseCategoryAssignmentTerm[]>([]);
+  selectedCategoryIds: string[] = [];
+  categoryTermDrafts: Record<string, string> = {};
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -46,10 +60,11 @@ export class GroupAdminPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [groups, members, contacts] = await Promise.all([
+      const [groups, members, contacts, categorySettings] = await Promise.all([
         getMyGroups(),
         getGroupMembers(this.groupId),
         getMyContacts(),
+        getGroupCategorySettings(this.groupId),
       ]);
       const group = groups.find((candidate) => candidate.id === this.groupId) ?? null;
       if (!group?.currentUserIsAdmin || group.archivedAt) {
@@ -60,6 +75,9 @@ export class GroupAdminPage implements OnInit {
       this.name = group.name;
       this.members.set(members);
       this.contacts.set(contacts);
+      this.categories.set(categorySettings.categories);
+      this.categoryTerms.set(categorySettings.terms);
+      this.selectedCategoryIds = [...categorySettings.availableCategoryIds];
     } catch (error) {
       this.error.set(getActionErrorMessage(error));
     } finally {
@@ -73,6 +91,55 @@ export class GroupAdminPage implements OnInit {
     await this.runAction(async () => {
       await renameGroup(this.groupId, name);
       this.message.set('Der Gruppenname wurde gespeichert.');
+      await this.load();
+    });
+  }
+
+  isCategoryAvailable(categoryId: string): boolean {
+    return this.selectedCategoryIds.includes(categoryId);
+  }
+
+  toggleCategory(categoryId: string, checked: boolean): void {
+    const selected = new Set(this.selectedCategoryIds);
+    if (checked) selected.add(categoryId);
+    else selected.delete(categoryId);
+    this.selectedCategoryIds = [...selected];
+  }
+
+  termsForCategory(categoryId: string): ExpenseCategoryAssignmentTerm[] {
+    return this.categoryTerms().filter((term) => term.categoryId === categoryId);
+  }
+
+  async saveCategories(): Promise<void> {
+    await this.runAction(async () => {
+      const allCategoryIds = this.categories().map((category) => category.id);
+      const categoryIds = allCategoryIds.every((id) => this.selectedCategoryIds.includes(id))
+        ? []
+        : this.selectedCategoryIds;
+      await setGroupCategoryIds(this.groupId, categoryIds);
+      this.message.set('Die verfügbaren Kategorien wurden gespeichert.');
+      await this.load();
+    });
+  }
+
+  async addCategoryTerm(categoryId: string): Promise<void> {
+    const term = this.categoryTermDrafts[categoryId]?.trim() ?? '';
+    if (!term || term.includes(',')) {
+      this.error.set('Bitte genau ein Wort oder eine Bezeichnung ohne Komma eingeben.');
+      return;
+    }
+    await this.runAction(async () => {
+      await addGroupCategoryAssignmentTerm(this.groupId, categoryId, term);
+      this.categoryTermDrafts[categoryId] = '';
+      this.message.set('Der automatische Begriff wurde gespeichert.');
+      await this.load();
+    });
+  }
+
+  async removeCategoryTerm(term: ExpenseCategoryAssignmentTerm): Promise<void> {
+    await this.runAction(async () => {
+      await deleteGroupCategoryAssignmentTerm(term.id);
+      this.message.set('Der automatische Begriff wurde entfernt.');
       await this.load();
     });
   }
